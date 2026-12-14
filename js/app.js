@@ -98,12 +98,13 @@ window.TMS.App = (function () {
 
   function getRouteFromHash() {
     const h = (window.location.hash || '').replace(/^#\/?/, '').trim();
+    if (h === 'dashboard') return 'customers';
     if (h && window.TMS.Screens[h]) return h;
     return 'login';
   }
 
   function navigate(route, opts = {}) {
-    if (!window.TMS.Screens[route]) route = 'dashboard';
+    if (!window.TMS.Screens[route] || route === 'dashboard') route = 'customers';
     if (opts.settingsTab) {
       window.TMS.Screens.settings.activeSection = opts.settingsTab;
     }
@@ -129,7 +130,7 @@ window.TMS.App = (function () {
   function render() {
     saveState();
     const root = document.getElementById('app-root');
-    const screen = window.TMS.Screens[state.route] || window.TMS.Screens.dashboard;
+    const screen = window.TMS.Screens[state.route] || window.TMS.Screens.customers;
 
     if (state.route === 'login') {
       root.innerHTML = screen.render(state);

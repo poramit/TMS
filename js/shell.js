@@ -9,7 +9,6 @@ window.TMS.Shell = (function () {
   const { escapeHtml, openModal, showToast } = window.TMS.Components;
 
   const NAV_ITEMS = [
-    { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
     { id: 'customers', label: 'Customer Management', icon: 'users' },
     { id: 'upload-tender', label: 'Upload Tender', icon: 'upload' },
     { id: 'product-master', label: 'BNS Product Master', icon: 'database' },
@@ -34,7 +33,7 @@ window.TMS.Shell = (function () {
 
   function renderShell(state, contentHtml) {
     const user = window.TMS.MockData.currentUser;
-    const meta = ROUTE_META[state.route] || ROUTE_META['dashboard'];
+    const meta = ROUTE_META[state.route] || ROUTE_META['customers'];
     const unmatchedCount = state.lineItems.filter(i => i.status === 'Unmatched' || i.status === 'Manual Review').length;
     const activeTenders = state.tenders.length;
 
@@ -50,7 +49,7 @@ window.TMS.Shell = (function () {
         <!-- LEFT SIDEBAR -->
         <aside class="sidebar" id="app-sidebar" aria-label="Primary Navigation">
           <div class="sidebar-brand">
-            <div class="brand-lockup" data-nav="dashboard">
+            <div class="brand-lockup" data-nav="customers">
               <div class="brand-mark">
                 ${icon('layers', 18)}
               </div>
@@ -112,7 +111,7 @@ window.TMS.Shell = (function () {
                 ${icon('menu', 18)}
               </button>
               <nav class="breadcrumb" aria-label="Breadcrumb">
-                <span class="breadcrumb-link" data-nav="dashboard">TMS</span>
+                <span class="breadcrumb-link" data-nav="customers">TMS</span>
                 <span>${icon('chevronRight', 13)}</span>
                 <span class="breadcrumb-link">${meta.section}</span>
                 <span>${icon('chevronRight', 13)}</span>

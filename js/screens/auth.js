@@ -108,7 +108,7 @@ window.TMS.Screens.login = {
     if (form) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        app.navigate('dashboard');
+        app.navigate('customers');
         window.TMS.Components.showToast('Signed in as Aarav Patel', 'BNS Group Tender Team workspace loaded.', 'success');
       });
     }
