@@ -6,8 +6,11 @@ window.TMS = window.TMS || {};
 window.TMS.Screens = window.TMS.Screens || {};
 
 window.TMS.Screens.login = {
+  errorMessage: '',
+
   render() {
     const icon = (n, s) => window.TMS.Icons(n, s);
+    const { escapeHtml } = window.TMS.Components;
     return `
       <div class="login-page">
         <!-- Left Corporate Brand Panel -->
@@ -42,15 +45,15 @@ window.TMS.Screens.login = {
               <div class="login-feature-item">
                 <div class="login-feature-icon">${icon('gitCompare', 16)}</div>
                 <div>
-                  <div style="font-weight:600; font-size:13.5px;">BNS Best Price, Target Rework &amp; Award Visibility</div>
-                  <div style="font-size:12.5px; color:rgba(255,255,255,0.72);">Seamless handoff between Sales Team and Tender Team with post-submission win/loss tracking.</div>
+                  <div style="font-weight:600; font-size:13.5px;">Role-Based Access &amp; Sales Rights Control</div>
+                  <div style="font-size:12.5px; color:rgba(255,255,255,0.72);">Admin manages Sales Team permissions live under Settings → Roles &amp; Permissions.</div>
                 </div>
               </div>
             </div>
           </div>
 
           <div style="font-size:12px; color:rgba(255,255,255,0.55); position:relative; z-index:1;">
-            BNS Group Pharmaceutical Supply • Phase 1 Interactive UI Prototype
+            BNS Group Pharmaceutical Supply • Tender Management System
           </div>
         </div>
 
@@ -59,15 +62,22 @@ window.TMS.Screens.login = {
           <div class="login-card">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
               <span class="badge badge-navy">BNS Group Portal</span>
-              <span class="badge badge-info">UI Prototype</span>
+              <span class="badge badge-info">Role Access</span>
             </div>
             <h2>Welcome back</h2>
-            <p class="login-card-sub">Sign in to the BNS Group TMS workspace to process customer pharmacy tenders.</p>
+            <p class="login-card-sub">Sign in with your BNS Group credentials to access your assigned workspace.</p>
+
+            ${this.errorMessage ? `
+              <div class="alert alert-error" style="margin-bottom:14px;">
+                <div>${icon('alertCircle', 16)}</div>
+                <div style="flex:1;">${escapeHtml(this.errorMessage)}</div>
+              </div>
+            ` : ''}
 
             <form id="login-form" style="display:flex; flex-direction:column; gap:16px;">
               <div class="form-group">
                 <label class="form-label" for="login-email">BNS Work Email</label>
-                <input id="login-email" type="email" class="form-control" value="aarav.patel@bnsgroup.co.uk" required>
+                <input id="login-email" type="email" class="form-control" value="tushar.patil@bnsgroup.co.uk" required>
               </div>
 
               <div class="form-group">
@@ -76,7 +86,7 @@ window.TMS.Screens.login = {
                   <a href="#" id="forgot-password-link" style="font-size:12px; font-weight:500;">Forgot password?</a>
                 </div>
                 <div style="position:relative;">
-                  <input id="login-password" type="password" class="form-control" style="width:100%; padding-right:42px;" value="••••••••••••" required>
+                  <input id="login-password" type="password" class="form-control" style="width:100%; padding-right:42px;" value="Admin@123" required>
                   <button type="button" id="toggle-pwd-btn" class="btn-ghost" style="position:absolute; right:4px; top:3px; height:30px; width:34px; border:none; border-radius:5px; cursor:pointer; display:flex; align-items:center; justify-content:center;" aria-label="Toggle password visibility">
                     ${icon('eye', 15)}
                   </button>
@@ -94,8 +104,18 @@ window.TMS.Screens.login = {
               </button>
             </form>
 
-            <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--color-border); font-size:12px; color:var(--color-text-muted); text-align:center;">
-              Prototype Demo: Click <strong>Sign In to BNS TMS</strong> to enter the workspace.
+            <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--color-border); font-size:12px; color:var(--color-text-muted);">
+              <div style="font-weight:600; color:var(--color-text-secondary); margin-bottom:8px;">Quick Fill Accounts (Click to select):</div>
+              <div style="display:grid; gap:8px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="quick-login-admin" style="justify-content:space-between; text-align:left; height:auto; padding:8px 10px;">
+                  <span><strong>Tushar Patil</strong> (Admin • Tender Team Leader)</span>
+                  <span class="mono" style="font-size:11px;">Admin@123</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="quick-login-sales" style="justify-content:space-between; text-align:left; height:auto; padding:8px 10px;">
+                  <span><strong>Amit Porwal</strong> (Sales Team Member)</span>
+                  <span class="mono" style="font-size:11px;">Sales@123</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -105,15 +125,46 @@ window.TMS.Screens.login = {
 
   bind(app) {
     const form = document.getElementById('login-form');
+    const emailInput = document.getElementById('login-email');
+    const pwdInput = document.getElementById('login-password');
+
     if (form) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        app.navigate('customers');
-        window.TMS.Components.showToast('Signed in as Aarav Patel', 'BNS Group Tender Team workspace loaded.', 'success');
+        const email = emailInput ? emailInput.value : '';
+        const pwd = pwdInput ? pwdInput.value : '';
+        const res = app.loginWithCredentials(email, pwd);
+        if (!res.ok) {
+          this.errorMessage = res.error;
+          window.TMS.Components.showToast('Sign in failed', res.error, 'error');
+          app.render();
+          return;
+        }
+        this.errorMessage = '';
+        window.TMS.Components.showToast(
+          `Signed in as ${res.user.name}`,
+          `Logged in as ${res.user.role} (${res.user.title}).`,
+          'success'
+        );
       });
     }
 
-    const pwdInput = document.getElementById('login-password');
+    const fillAdmin = document.getElementById('quick-login-admin');
+    if (fillAdmin && emailInput && pwdInput) {
+      fillAdmin.addEventListener('click', () => {
+        emailInput.value = 'tushar.patil@bnsgroup.co.uk';
+        pwdInput.value = 'Admin@123';
+      });
+    }
+
+    const fillSales = document.getElementById('quick-login-sales');
+    if (fillSales && emailInput && pwdInput) {
+      fillSales.addEventListener('click', () => {
+        emailInput.value = 'amit.porwal@bnsgroup.co.uk';
+        pwdInput.value = 'Sales@123';
+      });
+    }
+
     const toggleBtn = document.getElementById('toggle-pwd-btn');
     if (pwdInput && toggleBtn) {
       toggleBtn.addEventListener('click', () => {
@@ -134,7 +185,7 @@ window.TMS.Screens.login = {
             </p>
             <div class="form-group">
               <label class="form-label">Work Email</label>
-              <input type="email" class="form-control" value="aarav.patel@bnsgroup.co.uk">
+              <input type="email" class="form-control" value="tushar.patil@bnsgroup.co.uk">
             </div>
           `,
           footerHtml: `

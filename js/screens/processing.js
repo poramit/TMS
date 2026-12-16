@@ -72,6 +72,8 @@ window.TMS.Screens['tender-processing'] = {
     const unmatchedCount = state.lineItems.filter(r => r.status === 'Unmatched').length;
 
     const activeCat = state.selectedCustomerCategory || 'A';
+    const canEditPrice = window.TMS.App && window.TMS.App.hasPermission ? window.TMS.App.hasPermission('edit_price') : true;
+    const canMatch = window.TMS.App && window.TMS.App.hasPermission ? window.TMS.App.hasPermission('match_products') : true;
 
     return `
       <div class="page-header">
@@ -177,10 +179,10 @@ window.TMS.Screens['tender-processing'] = {
                     <td>${statusBadge(row.status)}</td>
                     <td>
                       <div class="table-actions" style="justify-content:flex-end;">
-                        <button class="btn btn-secondary btn-sm" data-edit-price="${row.sr}" title="Edit Final Tender Price">
+                        <button class="btn btn-secondary btn-sm" data-edit-price="${row.sr}" ${canEditPrice ? '' : 'disabled title="Requires Edit Final Tender Prices permission"'} title="${canEditPrice ? 'Edit Final Tender Price' : 'Requires Edit Final Tender Prices permission'}">
                           ${icon('edit', 13)} Edit Price
                         </button>
-                        <button class="btn btn-ghost btn-sm" data-remap-row="${row.sr}" title="Change Dmd Nm">
+                        <button class="btn btn-ghost btn-sm" data-remap-row="${row.sr}" ${canMatch ? '' : 'disabled title="Requires Match Tender Products permission"'} title="${canMatch ? 'Change Dmd Nm' : 'Requires Match Tender Products permission'}">
                           ${icon('gitCompare', 13)} Change Mapping
                         </button>
                       </div>
@@ -274,7 +276,7 @@ window.TMS.Screens['tender-processing'] = {
           masterPrice: row.masterPrice,
           oldPrice,
           newPrice: val,
-          user: window.TMS.MockData.currentUser.name,
+          user: (app.state.currentUser && app.state.currentUser.name) || window.TMS.MockData.currentUser.name,
           reason: 'Inline Tender Processing adjustment'
         });
         ui.editingSr = null;

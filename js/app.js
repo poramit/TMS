@@ -8,9 +8,46 @@ window.TMS = window.TMS || {};
 window.TMS.App = (function () {
   const data = window.TMS.MockData;
   const STORAGE_KEY = 'bns_tms_workspace_v1';
+  const PRODUCT_MASTER_STORAGE_KEY = 'bns_tms_product_master_v1';
+  const IDB_NAME = 'bns_tms_db';
+  const IDB_STORE = 'master_data';
+  const IDB_PIP_KEY = 'pip_master_v1';
+  const IDB_PRODUCT_KEY = 'product_master_v1';
+
+  function normalizeRawPipRows(raw) {
+    if (!Array.isArray(raw)) return [];
+    const byPip = new Map();
+    for (let i = 0; i < raw.length; i++) {
+      const r = raw[i];
+      let pipCode = '';
+      let bnsCode = '';
+      let category = '';
+      let description = '';
+      if (Array.isArray(r)) {
+        pipCode = String(r[0] || '').trim();
+        bnsCode = String(r[1] || '').trim();
+        category = String(r[2] || '').trim();
+        description = String(r[3] || '').trim();
+      } else if (r && typeof r === 'object') {
+        pipCode = String(r.pipCode || '').trim();
+        bnsCode = String(r.bnsCode || '').trim();
+        category = String(r.category || '').trim();
+        description = String(r.description || '').trim();
+      }
+      if (!pipCode || !bnsCode) continue;
+      byPip.set(pipCode.toUpperCase(), { pipCode, bnsCode, category, description });
+    }
+    return Array.from(byPip.values());
+  }
+
+  const initialPipMaster = normalizeRawPipRows(window.TMS.ExcelPipMaster || []);
 
   const state = {
     route: 'login',
+    isAuthenticated: false,
+    currentUser: JSON.parse(JSON.stringify(data.currentUser)),
+    users: JSON.parse(JSON.stringify(data.teamUsers || [])),
+    rolePermissions: JSON.parse(JSON.stringify(data.defaultRolePermissions || {})),
     activeTenderId: null,
     selectedCustomerId: null,
     selectedCustomerCategory: 'A',
@@ -20,6 +57,17 @@ window.TMS.App = (function () {
     columnMappings: {}, // keyed by Excel column header
     tenders: [],
     products: JSON.parse(JSON.stringify(data.productMaster)),
+    productMasterSource: {
+      fileName: 'New Microsoft Excel Worksheet.xlsx',
+      sheetName: 'Sheet1',
+      updatedAt: null
+    },
+    pipMaster: initialPipMaster,
+    pipMasterSource: {
+      fileName: initialPipMaster.length ? 'Pip Code Master file.xlsx' : 'Not uploaded',
+      sheetName: 'Sheet1',
+      updatedAt: null
+    },
     customers: [],
     lineItems: [],
     activities: [],
@@ -27,6 +75,69 @@ window.TMS.App = (function () {
     priceModifications: [],
     exportHistory: []
   };
+
+  let pipToBnsMap = new Map();
+  let bnsToPipsMap = new Map();
+
+  function rebuildPipIndexes() {
+    pipToBnsMap = new Map();
+    bnsToPipsMap = new Map();
+    const list = state.pipMaster || [];
+    for (let i = 0; i < list.length; i++) {
+      const rec = list[i];
+      const pipKey = String(rec.pipCode || '').trim().toUpperCase();
+      const bnsKey = String(rec.bnsCode || '').trim().toUpperCase();
+      if (!pipKey || !bnsKey) continue;
+      pipToBnsMap.set(pipKey, rec);
+      let arr = bnsToPipsMap.get(bnsKey);
+      if (!arr) {
+        arr = [];
+        bnsToPipsMap.set(bnsKey, arr);
+      }
+      arr.push(rec);
+    }
+  }
+  rebuildPipIndexes();
+
+  function openMasterDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB is unavailable'));
+        return;
+      }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+    });
+  }
+
+  async function idbGet(key) {
+    const db = await openMasterDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbSet(key, val) {
+    const db = await openMasterDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.put(val, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || req.error);
+    });
+  }
 
   function serializeWorkbook(wb) {
     if (!wb) return null;
@@ -41,6 +152,10 @@ window.TMS.App = (function () {
   function saveState() {
     try {
       const payload = {
+        isAuthenticated: state.isAuthenticated,
+        currentUser: state.currentUser,
+        users: state.users,
+        rolePermissions: state.rolePermissions,
         activeTenderId: state.activeTenderId,
         selectedCustomerId: state.selectedCustomerId,
         selectedCustomerCategory: state.selectedCustomerCategory,
@@ -91,8 +206,108 @@ window.TMS.App = (function () {
         state.uploadedWorkbook = saved.uploadedWorkbook;
         state.hasUploadedExcel = Boolean(saved.hasUploadedExcel);
       }
+      if (typeof saved.isAuthenticated === 'boolean') state.isAuthenticated = saved.isAuthenticated;
+      if (saved.currentUser && typeof saved.currentUser === 'object' && saved.currentUser.email) {
+        state.currentUser = saved.currentUser;
+      }
+      if (Array.isArray(saved.users) && saved.users.length) {
+        state.users = saved.users;
+      }
+      if (saved.rolePermissions && typeof saved.rolePermissions === 'object') {
+        const defaults = JSON.parse(JSON.stringify(data.defaultRolePermissions || {}));
+        const merged = {};
+        Object.keys(defaults).forEach(role => {
+          const savedRole = saved.rolePermissions[role] || {};
+          const cleanSaved = {};
+          Object.keys(defaults[role]).forEach(k => {
+            if (typeof savedRole[k] === 'boolean') cleanSaved[k] = savedRole[k];
+          });
+          merged[role] = { ...defaults[role], ...cleanSaved };
+        });
+        state.rolePermissions = merged;
+      }
     } catch (e) {
       // Ignore corrupt saved state
+    }
+
+    try {
+      const pmRaw = localStorage.getItem(PRODUCT_MASTER_STORAGE_KEY);
+      if (pmRaw) {
+        const pmSaved = JSON.parse(pmRaw);
+        if (pmSaved && Array.isArray(pmSaved.products)) {
+          state.products = pmSaved.products;
+          if (pmSaved.source && typeof pmSaved.source === 'object') {
+            state.productMasterSource = {
+              fileName: pmSaved.source.fileName || 'Uploaded Product Master.xlsx',
+              sheetName: pmSaved.source.sheetName || 'Sheet1',
+              updatedAt: pmSaved.source.updatedAt || null
+            };
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore corrupt saved product master
+    }
+  }
+
+  function saveProductMaster() {
+    const payload = {
+      source: state.productMasterSource,
+      products: state.products
+    };
+    try {
+      localStorage.setItem(PRODUCT_MASTER_STORAGE_KEY, JSON.stringify(payload));
+      return { ok: true };
+    } catch (err) {
+      idbSet(IDB_PRODUCT_KEY, payload).catch(() => {});
+      return { ok: false, error: err && err.message ? err.message : 'Storage quota exceeded' };
+    }
+  }
+
+  async function savePipMaster() {
+    rebuildPipIndexes();
+    try {
+      await idbSet(IDB_PIP_KEY, {
+        source: state.pipMasterSource,
+        records: state.pipMaster
+      });
+      return { ok: true, storage: 'indexeddb' };
+    } catch (err) {
+      return { ok: false, storage: 'memory', error: err && err.message ? err.message : 'IndexedDB save failed' };
+    }
+  }
+
+  async function hydrateMastersFromDb() {
+    let changed = false;
+    try {
+      if (!localStorage.getItem(PRODUCT_MASTER_STORAGE_KEY)) {
+        const savedPm = await idbGet(IDB_PRODUCT_KEY);
+        if (savedPm && Array.isArray(savedPm.products)) {
+          state.products = savedPm.products;
+          if (savedPm.source) state.productMasterSource = savedPm.source;
+          changed = true;
+        }
+      }
+    } catch (e) { /* ignore */ }
+
+    try {
+      const savedPip = await idbGet(IDB_PIP_KEY);
+      if (savedPip && Array.isArray(savedPip.records)) {
+        state.pipMaster = savedPip.records;
+        if (savedPip.source && typeof savedPip.source === 'object') {
+          state.pipMasterSource = {
+            fileName: savedPip.source.fileName || 'Uploaded PIP Master.xlsx',
+            sheetName: savedPip.source.sheetName || 'Sheet1',
+            updatedAt: savedPip.source.updatedAt || null
+          };
+        }
+        rebuildPipIndexes();
+        changed = true;
+      }
+    } catch (e) { /* ignore */ }
+
+    if (changed) {
+      render();
     }
   }
 
@@ -103,8 +318,88 @@ window.TMS.App = (function () {
     return 'login';
   }
 
+  function hasPermission(permKey) {
+    if (!state.currentUser) return false;
+    if (state.currentUser.role === 'Admin') return true;
+    const rolePerms = state.rolePermissions && state.rolePermissions[state.currentUser.role];
+    return Boolean(rolePerms && rolePerms[permKey]);
+  }
+
+  function canAccessRoute(route) {
+    if (route === 'login') return true;
+    if (!state.isAuthenticated) return false;
+    switch (route) {
+      case 'customers':
+      case 'dashboard':
+        return hasPermission('manage_customers');
+      case 'upload-tender':
+      case 'product-mapping':
+        return hasPermission('upload_map');
+      case 'product-matching':
+        return hasPermission('match_products');
+      case 'tenders':
+        return hasPermission('upload_map') || hasPermission('match_products') || hasPermission('edit_price') || hasPermission('approve_tender') || hasPermission('export_approved');
+      case 'tender-processing':
+        return hasPermission('edit_price') || hasPermission('match_products') || hasPermission('approve_tender') || hasPermission('export_approved');
+      case 'tender-review':
+        return hasPermission('upload_map') || hasPermission('match_products') || hasPermission('edit_price') || hasPermission('approve_tender') || hasPermission('export_approved');
+      case 'product-master':
+        return hasPermission('product_master');
+      case 'pip-master':
+        return hasPermission('pip_master');
+      case 'settings':
+        return true;
+      default:
+        return true;
+    }
+  }
+
+  function getDefaultRouteForUser() {
+    const candidates = ['customers', 'upload-tender', 'tenders', 'product-master', 'pip-master', 'settings'];
+    return candidates.find(r => canAccessRoute(r)) || 'settings';
+  }
+
+  function loginWithCredentials(email, password) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPwd = String(password || '');
+    const user = (state.users || []).find(u => String(u.email || '').trim().toLowerCase() === cleanEmail);
+    if (!user || user.password !== cleanPwd) {
+      return { ok: false, error: 'Invalid BNS work email or password.' };
+    }
+    if (user.status && user.status !== 'Active') {
+      return { ok: false, error: 'This user account is currently inactive. Contact Admin.' };
+    }
+    user.lastActive = 'Online now';
+    state.currentUser = {
+      name: user.name,
+      initials: user.initials || user.name.split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase(),
+      email: user.email,
+      role: user.role,
+      title: user.title || user.role,
+      department: user.department || 'BNS Group',
+      phone: user.phone || ''
+    };
+    state.isAuthenticated = true;
+    const nextRoute = getDefaultRouteForUser();
+    if (nextRoute === 'settings' && !hasPermission('manage_users')) {
+      window.TMS.Screens.settings.activeSection = 'profile';
+    }
+    navigate(nextRoute);
+    return { ok: true, user: state.currentUser };
+  }
+
+  function logout() {
+    state.isAuthenticated = false;
+    navigate('login');
+  }
+
   function navigate(route, opts = {}) {
-    if (!window.TMS.Screens[route] || route === 'dashboard') route = 'customers';
+    if (route !== 'login' && !state.isAuthenticated) {
+      route = 'login';
+    }
+    if (!window.TMS.Screens[route] || route === 'dashboard') {
+      route = route === 'login' ? 'login' : getDefaultRouteForUser();
+    }
     if (opts.settingsTab) {
       window.TMS.Screens.settings.activeSection = opts.settingsTab;
     }
@@ -127,7 +422,26 @@ window.TMS.App = (function () {
     });
   }
 
+  function renderAccessDeniedHtml(route) {
+    const icon = (n, s) => window.TMS.Icons(n, s);
+    const { escapeHtml } = window.TMS.Components;
+    const homeRoute = getDefaultRouteForUser();
+    return `
+      <div class="card">
+        <div class="empty-state" style="padding:56px 24px;">
+          <div class="empty-state-icon" style="color:var(--color-warning-700);">${icon('shield', 28)}</div>
+          <h4>Access Restricted for ${escapeHtml(state.currentUser ? state.currentUser.role : 'Current Role')}</h4>
+          <p>Your account (<strong>${escapeHtml(state.currentUser ? state.currentUser.name : '')}</strong>) does not currently have permission to open <code>${escapeHtml(route)}</code>. Contact Admin (<strong>Tushar Patil</strong>) under <strong>Settings → Roles &amp; Permissions</strong> to enable this right.</p>
+          <button class="btn btn-primary" data-nav="${homeRoute}">Go to Permitted Workspace</button>
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
+    if (state.route !== 'login' && !state.isAuthenticated) {
+      state.route = 'login';
+    }
     saveState();
     const root = document.getElementById('app-root');
     const screen = window.TMS.Screens[state.route] || window.TMS.Screens.customers;
@@ -138,16 +452,20 @@ window.TMS.App = (function () {
       return;
     }
 
-    const screenHtml = screen.render(state);
-    root.innerHTML = window.TMS.Shell.renderShell(state, screenHtml);
+    const allowed = canAccessRoute(state.route);
+    const screenHtml = allowed ? screen.render(state) : renderAccessDeniedHtml(state.route);
+    root.innerHTML = window.TMS.Shell.renderShell(state, screenHtml, { hasPermission, canAccessRoute });
     window.TMS.Shell.bindShellEvents(api);
     bindNavLinks(root);
-    if (screen.bind) screen.bind(api);
+    if (allowed && screen.bind) screen.bind(api);
   }
 
   function init() {
     loadState();
-    state.route = getRouteFromHash();
+    state.route = state.isAuthenticated ? getRouteFromHash() : 'login';
+    if (state.isAuthenticated && state.route === 'login') {
+      state.route = getDefaultRouteForUser();
+    }
     window.addEventListener('beforeunload', saveState);
     window.addEventListener('hashchange', () => {
       const next = getRouteFromHash();
@@ -185,9 +503,26 @@ window.TMS.App = (function () {
     }
 
     render();
+    hydrateMastersFromDb();
   }
 
-  const api = { state, navigate, render, bindNavLinks, saveState };
+  const api = {
+    state,
+    navigate,
+    render,
+    bindNavLinks,
+    saveState,
+    saveProductMaster,
+    savePipMaster,
+    rebuildPipIndexes,
+    getPipToBnsMap: () => pipToBnsMap,
+    getBnsToPipsMap: () => bnsToPipsMap,
+    hasPermission,
+    canAccessRoute,
+    getDefaultRouteForUser,
+    loginWithCredentials,
+    logout
+  };
 
   return { init, ...api };
 })();

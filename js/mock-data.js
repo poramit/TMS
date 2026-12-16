@@ -8,10 +8,11 @@ window.TMS = window.TMS || {};
 
 window.TMS.MockData = {
   currentUser: {
-    name: 'Aarav Patel',
-    initials: 'AP',
-    email: 'aarav.patel@bnsgroup.co.uk',
-    role: 'Tender Team Lead',
+    name: 'Tushar Patil',
+    initials: 'TP',
+    email: 'tushar.patil@bnsgroup.co.uk',
+    role: 'Admin',
+    title: 'Tender Team Leader',
     department: 'BNS Group • Tender & Pricing',
     phone: '+44 20 7946 0812'
   },
@@ -46,8 +47,10 @@ window.TMS.MockData = {
   sampleExcelPackages: [],
 
   tmsTargetFields: [
-    { key: 'customerProductCode', label: 'BNS Product Code', required: false, hint: 'BNS Product / PIP code (falls back to Product Name if blank)' },
+    { key: 'customerProductCode', label: 'BNS Product Code', required: false, hint: 'BNS Product code (falls back to PIP Code or Product Name if blank)' },
+    { key: 'pipCode', label: 'PIP Code', required: false, hint: 'Supplier PIP code linked via PIP Code Master' },
     { key: 'productName', label: 'Product Description', required: true, hint: 'Primary product description used to match BNS Product Master' },
+    { key: 'productStrength', label: 'Product Strength', required: false, hint: 'Product strength / dosage (e.g., 20mg, 500mg/5ml)' },
     { key: 'quantity', label: 'Order Quantity', required: true, hint: 'Requested tender quantity' },
     { key: 'packSize', label: 'Pack Size / Unit', required: false, hint: 'Pack quantity or unit of measure' },
     { key: 'targetPrice', label: 'Customer Target Price (£)', required: false, hint: 'Optional target price for Tender Team rework' },
@@ -71,11 +74,71 @@ window.TMS.MockData = {
     exportHistory: []
   },
 
+  permissionDefs: [
+    { key: 'manage_customers', label: 'Manage Customers (Customer Management)' },
+    { key: 'upload_map', label: 'Upload & Map Customer Tender Excel' },
+    { key: 'match_products', label: 'Match Tender Products' },
+    { key: 'edit_price', label: 'Edit Final Tender Prices' },
+    { key: 'approve_tender', label: 'Approve / Return Tenders (Step 5)' },
+    { key: 'export_approved', label: 'Export Approved Tender Excel (Step 6)' },
+    { key: 'product_master', label: 'Access & Upload BNS Product Master' },
+    { key: 'pip_master', label: 'Access & Upload PIP Code Master' },
+    { key: 'manage_users', label: 'Manage Users, Roles & System Settings' }
+  ],
+
+  defaultRolePermissions: {
+    'Admin': {
+      manage_customers: true,
+      upload_map: true,
+      match_products: true,
+      edit_price: true,
+      approve_tender: true,
+      export_approved: true,
+      product_master: true,
+      pip_master: true,
+      manage_users: true
+    },
+    'Sales Team': {
+      manage_customers: true,
+      upload_map: true,
+      match_products: true,
+      edit_price: false,
+      approve_tender: false,
+      export_approved: true,
+      product_master: false,
+      pip_master: false,
+      manage_users: false
+    },
+    'Tender Team': {
+      manage_customers: true,
+      upload_map: true,
+      match_products: true,
+      edit_price: true,
+      approve_tender: true,
+      export_approved: true,
+      product_master: true,
+      pip_master: true,
+      manage_users: false
+    },
+    'Commercial Approver': {
+      manage_customers: false,
+      upload_map: false,
+      match_products: false,
+      edit_price: false,
+      approve_tender: true,
+      export_approved: true,
+      product_master: false,
+      pip_master: false,
+      manage_users: false
+    }
+  },
+
   teamUsers: [
-    { name: 'Aarav Patel', email: 'aarav.patel@bnsgroup.co.uk', role: 'Tender Team Lead', status: 'Active', lastActive: 'Online now' },
-    { name: 'Hannah Reid', email: 'hannah.reid@bnsgroup.co.uk', role: 'Sales Team Lead', status: 'Active', lastActive: '10 mins ago' },
-    { name: 'Oliver Grant', email: 'oliver.grant@bnsgroup.co.uk', role: 'Sales Executive', status: 'Active', lastActive: '42 mins ago' },
-    { name: 'Priya Sharma', email: 'priya.sharma@bnsgroup.co.uk', role: 'Tender Pricing Analyst', status: 'Active', lastActive: '1 hour ago' },
-    { name: 'Daniel Hughes', email: 'daniel.hughes@bnsgroup.co.uk', role: 'Commercial Approver', status: 'Active', lastActive: 'Yesterday' }
+    { name: 'Tushar Patil', initials: 'TP', email: 'tushar.patil@bnsgroup.co.uk', password: 'Admin@123', role: 'Admin', title: 'Tender Team Leader', department: 'BNS Group • Tender & Pricing', phone: '+44 20 7946 0812', status: 'Active', lastActive: 'Online now' },
+    { name: 'Amit Porwal', initials: 'AP', email: 'amit.porwal@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Member', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0834', status: 'Active', lastActive: 'Online now' },
+    { name: 'Hannah Reid', initials: 'HR', email: 'hannah.reid@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Team Lead', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0845', status: 'Active', lastActive: '10 mins ago' },
+    { name: 'Oliver Grant', initials: 'OG', email: 'oliver.grant@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Executive', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0861', status: 'Active', lastActive: '42 mins ago' },
+    { name: 'Priya Sharma', initials: 'PS', email: 'priya.sharma@bnsgroup.co.uk', password: 'Tender@123', role: 'Tender Team', title: 'Tender Pricing Analyst', department: 'BNS Group • Tender & Pricing', phone: '+44 20 7946 0872', status: 'Active', lastActive: '1 hour ago' },
+    { name: 'Daniel Hughes', initials: 'DH', email: 'daniel.hughes@bnsgroup.co.uk', password: 'Approver@123', role: 'Commercial Approver', title: 'Commercial Approver', department: 'BNS Group • Commercial', phone: '+44 20 7946 0899', status: 'Active', lastActive: 'Yesterday' }
   ]
 };

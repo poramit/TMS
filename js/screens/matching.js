@@ -18,7 +18,7 @@ window.TMS.Screens['product-matching'] = {
         <div class="page-header">
           <div>
             <h1 class="page-title">BNS Product Matching</h1>
-            <p class="page-subtitle">Match uploaded tender line items against the 2,622 BNS Product Master SKUs.</p>
+            <p class="page-subtitle">Match uploaded tender line items against the ${state.products.length.toLocaleString()} BNS Product Master SKUs.</p>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" data-nav="upload-tender">${icon('upload', 15)} Upload Tender Excel</button>
@@ -228,22 +228,30 @@ window.TMS.Screens['product-matching'] = {
       footerHtml: `<button class="btn btn-secondary" data-modal-close>Cancel</button>`
     });
 
+    const bnsToPipsMap = app.getBnsToPipsMap ? app.getBnsToPipsMap() : new Map();
+
     const renderRows = (q = '') => {
       const tbody = document.getElementById('picker-master-rows');
       const query = q.trim().toLowerCase();
-      const matches = app.state.products.filter(p =>
-        !query ||
-        (p.pipCode && p.pipCode.toLowerCase().includes(query)) ||
-        (p.code && p.code.toLowerCase().includes(query)) ||
-        (p.name && p.name.toLowerCase().includes(query)) ||
-        (p.category && p.category.toLowerCase().includes(query))
-      ).slice(0, 60);
+      const matches = app.state.products.filter(p => {
+        if (!query) return true;
+        const linkedPips = p.code ? (bnsToPipsMap.get(String(p.code).toUpperCase()) || []) : [];
+        return (p.pipCode && p.pipCode.toLowerCase().includes(query)) ||
+          (p.code && p.code.toLowerCase().includes(query)) ||
+          (p.name && p.name.toLowerCase().includes(query)) ||
+          (p.category && p.category.toLowerCase().includes(query)) ||
+          linkedPips.some(lp => lp.pipCode && lp.pipCode.toLowerCase().includes(query));
+      }).slice(0, 60);
 
       tbody.innerHTML = matches.map(p => {
         const isActive = p.active !== false && p.status === 'Active';
+        const linkedPips = p.code ? (bnsToPipsMap.get(String(p.code).toUpperCase()) || []) : [];
         return `
           <tr>
-            <td class="mono" style="font-weight:600;">${escapeHtml(p.pipCode || p.code)}</td>
+            <td class="mono" style="font-weight:600;">
+              ${escapeHtml(p.pipCode || p.code)}
+              ${linkedPips.length ? `<div style="font-size:10.5px; color:var(--color-blue-600); font-weight:500;">+${linkedPips.length} PIP${linkedPips.length > 1 ? 's' : ''}</div>` : ''}
+            </td>
             <td class="mono" style="font-weight:600; color:var(--color-navy-800);">${escapeHtml(p.code)}</td>
             <td>
               <div style="font-weight:500;">${escapeHtml(p.name)}</div>

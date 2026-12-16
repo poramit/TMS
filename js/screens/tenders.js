@@ -222,10 +222,7 @@ window.TMS.Screens.tenders = {
               <div class="form-group" style="grid-column:1 / -1;">
                 <label class="form-label">Assign To (Sales / Tender Team)</label>
                 <select id="new-t-owner" class="form-select">
-                  <option>Aarav Patel</option>
-                  <option>Hannah Reid</option>
-                  <option>Oliver Grant</option>
-                  <option>Priya Sharma</option>
+                  ${(app.state.users || []).map(u => `<option>${window.TMS.Components.escapeHtml(u.name)}</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -317,7 +314,7 @@ window.TMS.Screens.tenders = {
               <div class="form-group">
                 <label class="form-label">Assigned To</label>
                 <select id="edit-t-owner" class="form-select">
-                  ${['Aarav Patel', 'Hannah Reid', 'Oliver Grant', 'Priya Sharma'].map(u => `<option ${t.assignedTo === u ? 'selected' : ''}>${u}</option>`).join('')}
+                  ${(app.state.users || []).map(u => u.name).map(u => `<option ${t.assignedTo === u ? 'selected' : ''}>${window.TMS.Components.escapeHtml(u)}</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -360,7 +357,7 @@ window.TMS.Screens.tenders = {
         app.state.activeTenderId = t.id;
         if (t.status === 'Pending Upload') app.navigate('upload-tender');
         else if (t.status === 'Mapping Required') app.navigate('product-mapping');
-        else if (t.status === 'Pending Review' || t.status === 'Approved') app.navigate('tender-review');
+        else if (['Pending Review', 'Approved', 'Exported'].includes(t.status)) app.navigate('tender-review');
         else app.navigate('tender-processing');
       });
     });

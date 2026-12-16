@@ -109,18 +109,18 @@ window.TMS.Screens.dashboard = {
           <div class="card-body">
             <svg viewBox="0 0 560 210" style="width:100%; height:auto; display:block;" role="img" aria-label="Monthly Tender Statistics Bar Chart">
               ${[0, 5, 10].map(val => {
-                const y = 175 - (val / maxVal) * 145;
-                return `
+      const y = 175 - (val / maxVal) * 145;
+      return `
                   <line x1="36" y1="${y}" x2="545" y2="${y}" stroke="#E2E8F0" stroke-dasharray="3 3"/>
                   <text x="28" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#64748B">${val}</text>
                 `;
-              }).join('')}
+    }).join('')}
 
               ${monthlyStats.map((m, idx) => {
-                const groupX = 56 + idx * 82;
-                const hRec = (m.received / maxVal) * 145;
-                const hComp = (m.completed / maxVal) * 145;
-                return `
+      const groupX = 56 + idx * 82;
+      const hRec = (m.received / maxVal) * 145;
+      const hComp = (m.completed / maxVal) * 145;
+      return `
                   <g>
                     <rect x="${groupX}" y="${175 - hRec}" width="22" height="${Math.max(2, hRec)}" rx="4" fill="#142D4E"></rect>
                     <rect x="${groupX + 26}" y="${175 - hComp}" width="22" height="${Math.max(2, hComp)}" rx="4" fill="#2563EB"></rect>
@@ -129,7 +129,7 @@ window.TMS.Screens.dashboard = {
                     <text x="${groupX + 24}" y="196" text-anchor="middle" font-size="11.5" font-weight="500" fill="#475569">${m.month}</text>
                   </g>
                 `;
-              }).join('')}
+    }).join('')}
             </svg>
           </div>
         </div>
@@ -140,13 +140,12 @@ window.TMS.Screens.dashboard = {
               <h3 class="card-title">Tender Status Overview</h3>
               <p class="card-subtitle">Live distribution across workflow stages (${totalTenders} total)</p>
             </div>
-            <button class="btn btn-ghost btn-sm" data-nav="reports">Reports</button>
           </div>
           <div class="card-body">
             <div class="status-bar-list">
               ${statusCounts.map(s => {
-                const pct = totalTenders ? Math.round((s.count / totalTenders) * 100) : 0;
-                return `
+      const pct = totalTenders ? Math.round((s.count / totalTenders) * 100) : 0;
+      return `
                   <div class="status-bar-row">
                     <div class="status-bar-meta">
                       <span style="font-weight:500; color:var(--color-text-primary);">${s.label}</span>
@@ -157,7 +156,7 @@ window.TMS.Screens.dashboard = {
                     </div>
                   </div>
                 `;
-              }).join('')}
+    }).join('')}
             </div>
           </div>
         </div>

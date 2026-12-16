@@ -11,10 +11,9 @@ window.TMS.Shell = (function () {
   const NAV_ITEMS = [
     { id: 'customers', label: 'Customer Management', icon: 'users' },
     { id: 'upload-tender', label: 'Upload Tender', icon: 'upload' },
-    { id: 'product-master', label: 'BNS Product Master', icon: 'database' },
     { id: 'tenders', label: 'Tender Management', icon: 'fileText', badgeKey: 'activeTenders' },
-    { id: 'reports', label: 'Reports', icon: 'barChart' },
-    { id: 'settings', label: 'Settings', icon: 'settings' }
+    { id: 'product-master', label: 'BNS Product Master', icon: 'database' },
+    { id: 'pip-master', label: 'PIP Code Master', icon: 'link' }
   ];
 
   const ROUTE_META = {
@@ -26,16 +25,19 @@ window.TMS.Shell = (function () {
     'tender-processing': { section: 'Tender Workflow', title: 'Tender Processing Table', nav: 'tenders' },
     'tender-review': { section: 'Tender Workflow', title: 'Tender Review & Approval', nav: 'tenders' },
     'product-master': { section: 'Master Data', title: 'BNS Product Master', nav: 'product-master' },
+    'pip-master': { section: 'Master Data', title: 'PIP Code Master', nav: 'pip-master' },
     'customers': { section: 'Master Data', title: 'Customer Management', nav: 'customers' },
-    'reports': { section: 'Analytics', title: 'Reports & Audit History', nav: 'reports' },
     'settings': { section: 'Administration', title: 'Settings', nav: 'settings' }
   };
 
-  function renderShell(state, contentHtml) {
-    const user = window.TMS.MockData.currentUser;
+  function renderShell(state, contentHtml, access = null) {
+    const user = state.currentUser || window.TMS.MockData.currentUser;
     const meta = ROUTE_META[state.route] || ROUTE_META['customers'];
     const unmatchedCount = state.lineItems.filter(i => i.status === 'Unmatched' || i.status === 'Manual Review').length;
     const activeTenders = state.tenders.length;
+    const canRoute = (route) => (access && access.canAccessRoute ? access.canAccessRoute(route) : true);
+    const hasPerm = (perm) => (access && access.hasPermission ? access.hasPermission(perm) : true);
+    const visibleNavItems = NAV_ITEMS.filter(item => canRoute(item.id));
 
     const badges = {
       activeTenders: { text: activeTenders, cls: '' },
@@ -66,7 +68,7 @@ window.TMS.Shell = (function () {
           <div class="sidebar-nav-scroll">
             <div class="sidebar-section-label">Workspace</div>
             <ul class="sidebar-nav">
-              ${NAV_ITEMS.map(item => {
+              ${visibleNavItems.map(item => {
                 const isActive = meta.nav === item.id;
                 const badge = item.badgeKey ? badges[item.badgeKey] : null;
                 return `
@@ -87,12 +89,15 @@ window.TMS.Shell = (function () {
           <!-- BOTTOM SIDEBAR -->
           <div class="sidebar-footer">
             <div class="sidebar-user-card" data-nav="settings" data-settings-tab="profile">
-              <div class="user-avatar-sm">${user.initials}</div>
+              <div class="user-avatar-sm">${escapeHtml(user.initials || 'TP')}</div>
               <div class="sidebar-user-meta">
                 <div class="sidebar-user-name">${escapeHtml(user.name)}</div>
-                <div class="sidebar-user-role">${escapeHtml(user.role)}</div>
+                <div class="sidebar-user-role">${escapeHtml(user.role)}${user.title && user.title !== user.role ? ' • ' + escapeHtml(user.title) : ''}</div>
               </div>
             </div>
+            <button class="nav-item-btn ${meta.nav === 'settings' ? 'active' : ''}" data-nav="settings">
+              <span class="nav-item-left">${icon('settings', 16)}<span>Settings</span></span>
+            </button>
             <button class="nav-item-btn" id="btn-help-support">
               <span class="nav-item-left">${icon('help', 16)}<span>Help & Support</span></span>
             </button>
@@ -140,8 +145,8 @@ window.TMS.Shell = (function () {
                   </div>
                   <div style="padding:6px;">
                     <button class="settings-nav-btn" data-nav="settings" data-settings-tab="profile">${icon('user', 15)} User Profile</button>
-                    <button class="settings-nav-btn" data-nav="settings" data-settings-tab="preferences">${icon('settings', 15)} Preferences</button>
-                    <button class="settings-nav-btn" id="topbar-logout-btn" style="color:var(--color-error-700);">${icon('logout', 15)} Sign Out (Login Page)</button>
+                    ${hasPerm('manage_users') ? `<button class="settings-nav-btn" data-nav="settings" data-settings-tab="roles">${icon('shield', 15)} Roles &amp; Permissions</button>` : ''}
+                    <button class="settings-nav-btn" id="topbar-logout-btn" style="color:var(--color-error-700);">${icon('logout', 15)} Sign Out (Switch User)</button>
                   </div>
                 </div>
               </div>
@@ -199,18 +204,28 @@ window.TMS.Shell = (function () {
           searchDrop.classList.remove('open');
           return;
         }
-        const tMatches = app.state.tenders.filter(t =>
+        const tMatches = app.canAccessRoute('tenders') ? app.state.tenders.filter(t =>
           t.id.toLowerCase().includes(q) || t.reference.toLowerCase().includes(q) || t.customerName.toLowerCase().includes(q)
-        ).slice(0, 3);
-        const pMatches = app.state.products.filter(p =>
+        ).slice(0, 3) : [];
+        const pMatches = app.hasPermission('product_master') ? app.state.products.filter(p =>
           p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
-        ).slice(0, 3);
-        const cMatches = app.state.customers.filter(c =>
+        ).slice(0, 3) : [];
+        const pipMatches = [];
+        if (app.hasPermission('pip_master')) {
+          const pipList = app.state.pipMaster || [];
+          for (let i = 0; i < pipList.length && pipMatches.length < 3; i++) {
+            const r = pipList[i];
+            if ((r.pipCode && r.pipCode.toLowerCase().includes(q)) || (r.bnsCode && r.bnsCode.toLowerCase().includes(q))) {
+              pipMatches.push(r);
+            }
+          }
+        }
+        const cMatches = app.hasPermission('manage_customers') ? app.state.customers.filter(c =>
           c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
-        ).slice(0, 2);
+        ).slice(0, 2) : [];
 
-        if (!tMatches.length && !pMatches.length && !cMatches.length) {
-          searchDrop.innerHTML = `<div style="padding:14px; font-size:12.5px; color:var(--color-text-muted); text-align:center;">No matching tenders, products, or customers.</div>`;
+        if (!tMatches.length && !pMatches.length && !pipMatches.length && !cMatches.length) {
+          searchDrop.innerHTML = `<div style="padding:14px; font-size:12.5px; color:var(--color-text-muted); text-align:center;">No matching tenders, products, PIP codes, or customers.</div>`;
         } else {
           searchDrop.innerHTML = `
             <div style="padding:6px;">
@@ -224,6 +239,12 @@ window.TMS.Shell = (function () {
                 <button class="settings-nav-btn" data-nav="product-master" style="justify-content:space-between;">
                   <span><span class="mono">${escapeHtml(p.code)}</span> — ${escapeHtml(p.name.slice(0, 26))}...</span>
                   <span style="font-size:11px; color:var(--color-text-muted);">Product</span>
+                </button>
+              `).join('')}
+              ${pipMatches.map(r => `
+                <button class="settings-nav-btn" data-nav="pip-master" style="justify-content:space-between;">
+                  <span><span class="mono">${escapeHtml(r.pipCode)}</span> → <span class="mono">${escapeHtml(r.bnsCode)}</span></span>
+                  <span style="font-size:11px; color:var(--color-text-muted);">PIP Code</span>
                 </button>
               `).join('')}
               ${cMatches.map(c => `
@@ -269,8 +290,9 @@ window.TMS.Shell = (function () {
 
     // Logout -> Screen 1: Login Page
     const doLogout = () => {
-      app.navigate('login');
-      showToast('Signed out', 'Returned to Screen 1: Login Page.', 'info');
+      if (app.logout) app.logout();
+      else app.navigate('login');
+      showToast('Signed out', 'Returned to Login Page. You can sign in as Admin or Sales Team.', 'info');
     };
     const logoutBtn = document.getElementById('btn-logout');
     const topLogoutBtn = document.getElementById('topbar-logout-btn');

@@ -15,7 +15,7 @@ ON DUPLICATE KEY UPDATE permissions_json = VALUES(permissions_json);
 
 -- Run backend/init_passwords.py to set valid bcrypt hashes for demo login
 INSERT INTO users (full_name, email, password_hash, role_id, department, phone) VALUES
-  ('Aarav Patel', 'aarav.patel@bnsgroup.co.uk', '$2b$12$placeholder', (SELECT id FROM roles WHERE name='Tender Team'), 'BNS Group • Tender & Pricing', '+44 20 7946 0812'),
+  ('Tushar Patil', 'tushar.patil@bnsgroup.co.uk', '$2b$12$placeholder', (SELECT id FROM roles WHERE name='Tender Team'), 'BNS Group • Tender & Pricing', '+44 20 7946 0812'),
   ('Hannah Reid', 'hannah.reid@bnsgroup.co.uk', '$2b$12$placeholder', (SELECT id FROM roles WHERE name='Sales Team'), 'BNS Group • Pharmacy Sales', '+44 20 7946 0845'),
   ('Daniel Hughes', 'daniel.hughes@bnsgroup.co.uk', '$2b$12$placeholder', (SELECT id FROM roles WHERE name='Commercial Approver'), 'BNS Group • Commercial', '+44 20 7946 0899')
 ON DUPLICATE KEY UPDATE full_name = VALUES(full_name);

@@ -42,7 +42,13 @@ window.TMS.Screens['tender-review'] = {
     const manuallyMatched = items.filter(i => i.manualOverride).length;
 
     const activeTender = state.tenders.find(x => x.id === state.activeTenderId);
-    const isApproved = this.approved || (activeTender && ['Approved', 'Exported'].includes(activeTender.status));
+    const isApproved = activeTender ? ['Approved', 'Exported'].includes(activeTender.status) : this.approved;
+    const canApprove = window.TMS.App && window.TMS.App.hasPermission ? window.TMS.App.hasPermission('approve_tender') : true;
+    const canExport = window.TMS.App && window.TMS.App.hasPermission ? window.TMS.App.hasPermission('export_approved') : true;
+    const canExportNow = canExport && isApproved;
+    const exportDisabledReason = !canExport
+      ? 'Requires Export Approved Tender Excel permission'
+      : (!isApproved ? 'Export is enabled once this tender is approved' : '');
 
     const tenderValue = items.reduce((s, i) => s + i.qty * i.finalPrice, 0);
 
@@ -54,7 +60,7 @@ window.TMS.Screens['tender-review'] = {
         </div>
         <div class="page-actions">
           <button class="btn btn-secondary" data-nav="tender-processing">${icon('arrowLeft', 14)} Back to Processing Table</button>
-          <button class="btn btn-navy" id="btn-export-preview">${icon('download', 15)} Export Preview (.XLSX)</button>
+          <button class="btn btn-navy" id="btn-export-preview" ${canExportNow ? '' : `disabled title="${escapeHtml(exportDisabledReason)}"`}>${icon('download', 15)} Export (.XLSX)</button>
         </div>
       </div>
 
@@ -64,11 +70,19 @@ window.TMS.Screens['tender-review'] = {
         <div class="alert alert-success" style="margin-bottom:18px; justify-content:space-between; align-items:center;">
           <div style="display:flex; align-items:center; gap:10px;">
             ${icon('checkCircle', 18)}
-            <span><strong>Tender Approved for Export:</strong> Commercial sign-off completed. Click <strong>Export Preview (.XLSX)</strong> to inspect the native-format output layout.</span>
+            <span><strong>Tender Approved for Export:</strong> Commercial sign-off completed. Click <strong>Export (.XLSX)</strong> to preview and download the approved file.</span>
           </div>
           <span class="badge badge-success">Approved</span>
         </div>
-      ` : ''}
+      ` : `
+        <div class="alert alert-info" style="margin-bottom:18px; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            ${icon('clock', 18)}
+            <span><strong>Pending Approval:</strong> ${canApprove ? 'Review the tender below and click <strong>Approve Tender</strong> to enable Step 6 Export.' : 'Step 5 is view-only for your role. Step 6 <strong>Export (.XLSX)</strong> will be enabled once this tender is approved.'}</span>
+          </div>
+          <span class="badge badge-warning">Awaiting Approval</span>
+        </div>
+      `}
 
       <!-- 6 Summary KPIs -->
       <div class="kpi-grid kpi-grid-6">
@@ -147,21 +161,22 @@ window.TMS.Screens['tender-review'] = {
             <div class="card-header">
               <div>
                 <h3 class="card-title">Tender Team &amp; Sales Approval</h3>
-                <p class="card-subtitle">Step 9–10: Return to Sales Team &amp; Export Final Pricing</p>
+                <p class="card-subtitle">Step 5: Review Approval Status • Step 6: Export Approved Pricing</p>
               </div>
+              ${!canApprove ? `<span class="badge badge-neutral">View Only</span>` : ''}
             </div>
             <div class="card-body" style="display:flex; flex-direction:column; gap:14px;">
               <div class="form-group">
                 <label class="form-label">Approver Notes</label>
-                <textarea class="form-textarea" placeholder="Add commercial remarks or target price rework notes..."></textarea>
+                <textarea class="form-textarea" placeholder="Add commercial remarks or target price rework notes..." ${canApprove ? '' : 'disabled'}></textarea>
               </div>
               <div style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
-                <label style="display:flex; align-items:center; gap:8px;"><input type="checkbox" checked style="accent-color:var(--color-blue-600);"> Customer Excel column mapping verified</label>
-                <label style="display:flex; align-items:center; gap:8px;"><input type="checkbox" checked style="accent-color:var(--color-blue-600);"> Master vs. Final Tender Price variance reviewed</label>
+                <label style="display:flex; align-items:center; gap:8px;"><input type="checkbox" checked ${canApprove ? '' : 'disabled'} style="accent-color:var(--color-blue-600);"> Customer Excel column mapping verified</label>
+                <label style="display:flex; align-items:center; gap:8px;"><input type="checkbox" checked ${canApprove ? '' : 'disabled'} style="accent-color:var(--color-blue-600);"> Master vs. Final Tender Price variance reviewed</label>
               </div>
               <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
-                <button class="btn btn-success" id="btn-approve-tender" style="flex:1;">${icon('checkCircle', 15)} Approve Tender</button>
-                <button class="btn btn-warning-outline" id="btn-return-tender" style="flex:1;">${icon('alertTriangle', 15)} Return for Correction</button>
+                <button class="btn btn-success" id="btn-approve-tender" style="flex:1;" ${canApprove ? '' : 'disabled title="View-only: requires Approve / Return Tenders permission"'}>${icon('checkCircle', 15)} Approve Tender</button>
+                <button class="btn btn-warning-outline" id="btn-return-tender" style="flex:1;" ${canApprove ? '' : 'disabled title="View-only: requires Approve / Return Tenders permission"'}>${icon('alertTriangle', 15)} Return for Correction</button>
               </div>
             </div>
           </div>
@@ -233,6 +248,10 @@ window.TMS.Screens['tender-review'] = {
     const expBtn = document.getElementById('btn-export-preview');
     if (expBtn) {
       expBtn.addEventListener('click', () => {
+        const activeTender = app.state.tenders.find(x => x.id === app.state.activeTenderId);
+        const isApproved = activeTender ? ['Approved', 'Exported'].includes(activeTender.status) : this.approved;
+        const canExport = app.hasPermission ? app.hasPermission('export_approved') : true;
+        if (!canExport || !isApproved) return;
         const { escapeHtml } = window.TMS.Components;
         const workbookName = (app.state.uploadedWorkbook && app.state.uploadedWorkbook.fileName) || 'Tender_Workbook.xlsx';
         const plan = window.TMS.ExcelReader.buildExportPlan(app.state.uploadedWorkbook, app.state.activeSheetIdx, app.state.lineItems);
@@ -271,11 +290,11 @@ window.TMS.Screens['tender-review'] = {
                     <tr>
                       <td class="excel-row-num">${plan.rowNumbers[idx]}</td>
                       ${rowVals.map((val, cIdx) => {
-                        if (cIdx === plan.priceColIdx) {
-                          return `<td class="tabular-nums" style="background:#EFF6FF; color:#142D4E; font-weight:700;">${typeof val === 'number' ? fmtCurrency(val) : '—'}</td>`;
-                        }
-                        return `<td>${escapeHtml(val === undefined || val === null ? '' : String(val))}</td>`;
-                      }).join('')}
+            if (cIdx === plan.priceColIdx) {
+              return `<td class="tabular-nums" style="background:#EFF6FF; color:#142D4E; font-weight:700;">${typeof val === 'number' ? fmtCurrency(val) : '—'}</td>`;
+            }
+            return `<td>${escapeHtml(val === undefined || val === null ? '' : String(val))}</td>`;
+          }).join('')}
                     </tr>
                   `).join('')}
                 </tbody>
@@ -306,7 +325,7 @@ window.TMS.Screens['tender-review'] = {
             customer: (app.state.customers.find(c => c.id === app.state.selectedCustomerId) || {}).name || 'Customer',
             fileName: a.download,
             formatPreserved: 'Yes',
-            exportedBy: window.TMS.MockData.currentUser.name,
+            exportedBy: (app.state.currentUser && app.state.currentUser.name) || window.TMS.MockData.currentUser.name,
             value: app.state.lineItems.reduce((s, r) => s + r.qty * r.finalPrice, 0)
           });
           const activeTender = app.state.tenders.find(x => x.id === app.state.activeTenderId);

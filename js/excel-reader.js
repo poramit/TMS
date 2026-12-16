@@ -125,7 +125,7 @@ window.TMS.ExcelReader = (function () {
   }
 
   function detectHeaderRow(rows) {
-    const keywords = ['substitute', 'code', 'pip', 'dmd', 'nm', 'product', 'description', 'drug', 'qty', 'quantity', 'order', 'unit', 'pack', 'price', 'target', 'line', 'item'];
+    const keywords = ['substitute', 'code', 'pip', 'dmd', 'nm', 'product', 'description', 'drug', 'qty', 'quantity', 'order', 'unit', 'pack', 'price', 'target', 'line', 'item', 'category', 'stock', 'status', 'statues'];
     let bestIdx = 1;
     let bestScore = -1;
     for (let i = 0; i < Math.min(rows.length, 15); i++) {
@@ -160,14 +160,20 @@ window.TMS.ExcelReader = (function () {
     });
     const allRows = [];
     const rowNumbers = [];
-    rows.slice(headerRow).forEach((r, idx) => {
-      const padded = [];
-      for (let c = 0; c < lastCol; c++) padded.push(r[c] || '');
-      if (padded.some(c => c !== '')) {
-        allRows.push(padded);
-        rowNumbers.push(headerRow + 1 + idx);
+    for (let i = headerRow; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const padded = new Array(lastCol);
+      let hasVal = false;
+      for (let c = 0; c < lastCol; c++) {
+        const v = r[c] || '';
+        padded[c] = v;
+        if (v !== '') hasVal = true;
       }
-    });
+      if (hasVal) {
+        allRows.push(padded);
+        rowNumbers.push(i + 1);
+      }
+    }
 
     return {
       name,
@@ -183,14 +189,152 @@ window.TMS.ExcelReader = (function () {
     };
   }
 
+  function decodeXmlEntities(str) {
+    if (!str || str.indexOf('&') === -1) return str;
+    return str
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/&amp;/g, '&');
+  }
+
+  function extractXmlAttr(tag, attrName) {
+    const dq = tag.indexOf(' ' + attrName + '="');
+    if (dq !== -1) {
+      const start = dq + attrName.length + 3;
+      const end = tag.indexOf('"', start);
+      return end !== -1 ? tag.slice(start, end) : '';
+    }
+    const sq = tag.indexOf(' ' + attrName + "='");
+    if (sq !== -1) {
+      const start = sq + attrName.length + 3;
+      const end = tag.indexOf("'", start);
+      return end !== -1 ? tag.slice(start, end) : '';
+    }
+    return '';
+  }
+
+  function parseWorksheetXmlFast(xmlText, sharedStrings) {
+    const matrix = [];
+    let pos = 0;
+    let seqRow = 0;
+
+    while (true) {
+      const rowStart = xmlText.indexOf('<row', pos);
+      if (rowStart === -1) break;
+      const afterRowTag = xmlText.charCodeAt(rowStart + 4);
+      if (afterRowTag !== 32 && afterRowTag !== 62 && afterRowTag !== 47) {
+        pos = rowStart + 4;
+        continue;
+      }
+      const rowTagEnd = xmlText.indexOf('>', rowStart);
+      if (rowTagEnd === -1) break;
+
+      const rowOpen = xmlText.slice(rowStart, rowTagEnd + 1);
+      const rAttr = extractXmlAttr(rowOpen, 'r');
+      const rIdx = rAttr ? (parseInt(rAttr, 10) - 1) : seqRow;
+      seqRow++;
+
+      if (xmlText.charCodeAt(rowTagEnd - 1) === 47) {
+        while (matrix.length <= rIdx) matrix.push([]);
+        pos = rowTagEnd + 1;
+        continue;
+      }
+
+      const rowClose = xmlText.indexOf('</row>', rowTagEnd);
+      if (rowClose === -1) break;
+      while (matrix.length <= rIdx) matrix.push([]);
+      const rowRow = matrix[rIdx];
+
+      let cPos = rowTagEnd + 1;
+      let seqCol = 0;
+      while (cPos < rowClose) {
+        const cStart = xmlText.indexOf('<c', cPos);
+        if (cStart === -1 || cStart >= rowClose) break;
+        const afterC = xmlText.charCodeAt(cStart + 2);
+        if (afterC !== 32 && afterC !== 62 && afterC !== 47) {
+          cPos = cStart + 2;
+          continue;
+        }
+        const cTagEnd = xmlText.indexOf('>', cStart);
+        if (cTagEnd === -1 || cTagEnd >= rowClose) break;
+
+        if (xmlText.charCodeAt(cTagEnd - 1) === 47) {
+          seqCol++;
+          cPos = cTagEnd + 1;
+          continue;
+        }
+
+        const cClose = xmlText.indexOf('</c>', cTagEnd);
+        if (cClose === -1 || cClose > rowClose) break;
+
+        const cOpen = xmlText.slice(cStart, cTagEnd + 1);
+        const ref = extractXmlAttr(cOpen, 'r');
+        const cIdx = ref ? colRefToIndex(ref) : seqCol;
+        seqCol++;
+        const type = extractXmlAttr(cOpen, 't');
+
+        let val = '';
+        if (type === 'inlineStr') {
+          let tPos = cTagEnd + 1;
+          while (tPos < cClose) {
+            const tStart = xmlText.indexOf('<t', tPos);
+            if (tStart === -1 || tStart >= cClose) break;
+            const tTagEnd = xmlText.indexOf('>', tStart);
+            if (tTagEnd === -1 || tTagEnd >= cClose) break;
+            const tClose = xmlText.indexOf('</t>', tTagEnd);
+            if (tClose === -1 || tClose > cClose) break;
+            val += decodeXmlEntities(xmlText.slice(tTagEnd + 1, tClose));
+            tPos = tClose + 4;
+          }
+        } else {
+          const vStart = xmlText.indexOf('<v', cTagEnd + 1);
+          if (vStart !== -1 && vStart < cClose) {
+            const vTagEnd = xmlText.indexOf('>', vStart);
+            const vClose = vTagEnd !== -1 ? xmlText.indexOf('</v>', vTagEnd) : -1;
+            if (vTagEnd !== -1 && vClose !== -1 && vClose < cClose) {
+              val = xmlText.slice(vTagEnd + 1, vClose);
+              if (type === 's' && val !== '') {
+                val = sharedStrings[parseInt(val, 10)] || '';
+              } else if (type === 'b') {
+                val = val === '1' ? 'TRUE' : 'FALSE';
+              } else {
+                val = decodeXmlEntities(val);
+              }
+            }
+          }
+        }
+
+        while (rowRow.length <= cIdx) rowRow.push('');
+        rowRow[cIdx] = String(val).trim();
+        cPos = cClose + 4;
+      }
+
+      pos = rowClose + 6;
+    }
+
+    return matrix;
+  }
+
   async function parseXlsx(arrayBuffer) {
     const { entries } = await unzipEntries(arrayBuffer);
     const parser = new DOMParser();
 
+    const getEntryReader = (path) => {
+      if (entries[path]) return entries[path];
+      const low = path.toLowerCase();
+      const matchedKey = Object.keys(entries).find(k => k.toLowerCase() === low);
+      return matchedKey ? entries[matchedKey] : null;
+    };
+
     // Shared Strings
     const sharedStrings = [];
-    if (entries['xl/sharedStrings.xml']) {
-      const ssXml = parser.parseFromString(await entries['xl/sharedStrings.xml'](), 'application/xml');
+    const ssReader = getEntryReader('xl/sharedStrings.xml');
+    if (ssReader) {
+      const ssXml = parser.parseFromString(await ssReader(), 'application/xml');
       const sis = ssXml.getElementsByTagName('si');
       for (let i = 0; i < sis.length; i++) {
         const ts = sis[i].getElementsByTagName('t');
@@ -202,15 +346,17 @@ window.TMS.ExcelReader = (function () {
 
     // Workbook sheet names & relationship IDs
     const sheetMeta = [];
-    if (entries['xl/workbook.xml']) {
-      const wbXml = parser.parseFromString(await entries['xl/workbook.xml'](), 'application/xml');
+    const wbReader = getEntryReader('xl/workbook.xml');
+    if (wbReader) {
+      const wbXml = parser.parseFromString(await wbReader(), 'application/xml');
       const relMap = {};
-      if (entries['xl/_rels/workbook.xml.rels']) {
-        const relXml = parser.parseFromString(await entries['xl/_rels/workbook.xml.rels'](), 'application/xml');
+      const relReader = getEntryReader('xl/_rels/workbook.xml.rels');
+      if (relReader) {
+        const relXml = parser.parseFromString(await relReader(), 'application/xml');
         const rels = relXml.getElementsByTagName('Relationship');
         for (let i = 0; i < rels.length; i++) {
           const id = rels[i].getAttribute('Id');
-          const target = (rels[i].getAttribute('Target') || '').replace(/^\/?/, '');
+          const target = (rels[i].getAttribute('Target') || '').replace(/^(\.\.\/)+/, '').replace(/^\/?/, '');
           relMap[id] = target.startsWith('xl/') ? target : `xl/${target}`;
         }
       }
@@ -225,34 +371,43 @@ window.TMS.ExcelReader = (function () {
 
     const parsedSheets = [];
     for (const sm of sheetMeta) {
-      if (!entries[sm.path]) continue;
-      const wsXml = parser.parseFromString(await entries[sm.path](), 'application/xml');
-      const rowNodes = wsXml.getElementsByTagName('row');
-      const matrix = [];
+      const wsReader = getEntryReader(sm.path);
+      if (!wsReader) continue;
+      const wsXmlText = await wsReader();
+      let matrix;
+      if (wsXmlText.length > 1500000) {
+        matrix = parseWorksheetXmlFast(wsXmlText, sharedStrings);
+      } else {
+        const wsXml = parser.parseFromString(wsXmlText, 'application/xml');
+        const rowNodes = wsXml.getElementsByTagName('row');
+        matrix = [];
 
-      for (let r = 0; r < rowNodes.length; r++) {
-        const rIdxAttr = rowNodes[r].getAttribute('r');
-        const rIdx = rIdxAttr ? parseInt(rIdxAttr, 10) - 1 : r;
-        while (matrix.length <= rIdx) matrix.push([]);
-        const cells = rowNodes[r].getElementsByTagName('c');
-        for (let c = 0; c < cells.length; c++) {
-          const cell = cells[c];
-          const ref = cell.getAttribute('r');
-          const cIdx = ref ? colRefToIndex(ref) : c;
-          const type = cell.getAttribute('t');
-          let val = '';
-          if (type === 'inlineStr') {
-            const tNode = cell.getElementsByTagName('t')[0];
-            val = tNode ? (tNode.textContent || '') : '';
-          } else {
-            const vNode = cell.getElementsByTagName('v')[0];
-            val = vNode ? (vNode.textContent || '') : '';
-            if (type === 's' && val !== '') {
-              val = sharedStrings[parseInt(val, 10)] || '';
+        for (let r = 0; r < rowNodes.length; r++) {
+          const rIdxAttr = rowNodes[r].getAttribute('r');
+          const rIdx = rIdxAttr ? parseInt(rIdxAttr, 10) - 1 : r;
+          while (matrix.length <= rIdx) matrix.push([]);
+          const cells = rowNodes[r].getElementsByTagName('c');
+          for (let c = 0; c < cells.length; c++) {
+            const cell = cells[c];
+            const ref = cell.getAttribute('r');
+            const cIdx = ref ? colRefToIndex(ref) : c;
+            const type = cell.getAttribute('t');
+            let val = '';
+            if (type === 'inlineStr') {
+              const tNodes = cell.getElementsByTagName('t');
+              for (let t = 0; t < tNodes.length; t++) val += tNodes[t].textContent || '';
+            } else {
+              const vNode = cell.getElementsByTagName('v')[0];
+              val = vNode ? (vNode.textContent || '') : '';
+              if (type === 's' && val !== '') {
+                val = sharedStrings[parseInt(val, 10)] || '';
+              } else if (type === 'b') {
+                val = val === '1' ? 'TRUE' : 'FALSE';
+              }
             }
+            while (matrix[rIdx].length <= cIdx) matrix[rIdx].push('');
+            matrix[rIdx][cIdx] = String(val).trim();
           }
-          while (matrix[rIdx].length <= cIdx) matrix[rIdx].push('');
-          matrix[rIdx][cIdx] = String(val).trim();
         }
       }
       parsedSheets.push(buildSheetObject(sm.name, matrix, sm.path));
@@ -265,7 +420,9 @@ window.TMS.ExcelReader = (function () {
     headers.forEach(col => {
       const low = col.toLowerCase().trim();
       let targetKey = '';
-      if (low === 'code' || low.includes('pip') || low.includes('bns')) targetKey = 'customerProductCode';
+      if (low.includes('pip')) targetKey = 'pipCode';
+      else if (low === 'code' || low.includes('bns') || low.includes('catalogue') || low.includes('part code')) targetKey = 'customerProductCode';
+      else if (low.includes('strength')) targetKey = 'productStrength';
       else if (low.includes('dmd nm') || low.includes('description') || low.includes('drug') || low.includes('product') || low.includes('nomenclature')) targetKey = 'productName';
       else if (low.includes('org bulk') || low === 'qty' || low === 'order qty' || low === 'qty required' || low === 'order quantity') targetKey = 'quantity';
       else if (low.includes('target price') || low.includes('target £')) targetKey = 'targetPrice';
