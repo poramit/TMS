@@ -59,40 +59,17 @@ window.TMS.Screens['product-matching'] = {
 
       ${renderWorkflowStepper(4)}
 
-      <!-- Status KPI Strip -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-top"><span class="kpi-label">Total Line Items</span><span class="kpi-icon navy">${icon('layers', 16)}</span></div>
-          <div class="kpi-value">${counts.All}</div>
-          <div class="kpi-meta">From customer BOQ</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-top"><span class="kpi-label">Matched</span><span class="kpi-icon green">${icon('checkCircle', 16)}</span></div>
-          <div class="kpi-value">${counts.Matched}</div>
-          <div class="kpi-meta">High-confidence SKU match</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-top"><span class="kpi-label">Multiple Matches</span><span class="kpi-icon blue">${icon('gitCompare', 16)}</span></div>
-          <div class="kpi-value">${counts['Multiple Matches']}</div>
-          <div class="kpi-meta">Select preferred variant</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-top"><span class="kpi-label">Manual Review</span><span class="kpi-icon amber">${icon('alertTriangle', 16)}</span></div>
-          <div class="kpi-value">${counts['Manual Review']}</div>
-          <div class="kpi-meta">Verify spec alignment</div>
-        </div>
-        <div class="kpi-card highlight-warn">
-          <div class="kpi-top"><span class="kpi-label">Unmatched</span><span class="kpi-icon red">${icon('alertCircle', 16)}</span></div>
-          <div class="kpi-value">${counts.Unmatched}</div>
-          <div class="kpi-meta"><span class="kpi-delta-err">Needs manual selection</span></div>
-        </div>
-      </div>
-
       <!-- Reference-Style Product Matching Table -->
       <div class="match-card-shell">
-        <div class="tabs-bar">
-          ${Object.entries(counts).map(([label, cnt]) => `
-            <button class="tab-btn ${this.filterStatus === label ? 'active' : ''}" data-match-tab="${label}">
+        <div class="tabs-bar match-tabs-bar">
+          ${[
+            ['All', counts.All, 'tone-all'],
+            ['Matched', counts.Matched, 'tone-matched'],
+            ['Unmatched', counts.Unmatched, 'tone-unmatched'],
+            ['Multiple Matches', counts['Multiple Matches'], 'tone-multiple'],
+            ['Manual Review', counts['Manual Review'], 'tone-review']
+          ].map(([label, cnt, tone]) => `
+            <button class="tab-btn ${tone} ${this.filterStatus === label ? 'active' : ''}" data-match-tab="${label}">
               <span>${label}</span>
               <span class="tab-count">${cnt}</span>
             </button>

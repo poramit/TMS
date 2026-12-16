@@ -54,6 +54,8 @@ window.TMS.App = (function () {
     uploadedWorkbook: null, // { fileName, fileSize, tenderRef, rawArrayBuffer, sheets: [...] }
     activeSheetIdx: 0,
     hasUploadedExcel: false,
+    activeTenderWorkbook: null,
+    activeTenderSheetIdx: 0,
     columnMappings: {}, // keyed by Excel column header
     tenders: [],
     products: JSON.parse(JSON.stringify(data.productMaster)),
@@ -145,6 +147,7 @@ window.TMS.App = (function () {
       fileName: wb.fileName,
       fileSize: wb.fileSize,
       tenderRef: wb.tenderRef,
+      submitted: Boolean(wb.submitted),
       sheets: wb.sheets
     };
   }
@@ -169,7 +172,9 @@ window.TMS.App = (function () {
         awardTracking: state.awardTracking,
         priceModifications: state.priceModifications,
         exportHistory: state.exportHistory,
-        uploadedWorkbook: serializeWorkbook(state.uploadedWorkbook)
+        uploadedWorkbook: serializeWorkbook(state.uploadedWorkbook),
+        activeTenderWorkbook: serializeWorkbook(state.activeTenderWorkbook),
+        activeTenderSheetIdx: state.activeTenderSheetIdx
       };
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -205,6 +210,10 @@ window.TMS.App = (function () {
       if (saved.uploadedWorkbook && saved.uploadedWorkbook.sheets) {
         state.uploadedWorkbook = saved.uploadedWorkbook;
         state.hasUploadedExcel = Boolean(saved.hasUploadedExcel);
+      }
+      if (saved.activeTenderWorkbook && saved.activeTenderWorkbook.sheets) {
+        state.activeTenderWorkbook = saved.activeTenderWorkbook;
+        state.activeTenderSheetIdx = typeof saved.activeTenderSheetIdx === 'number' ? saved.activeTenderSheetIdx : 0;
       }
       if (typeof saved.isAuthenticated === 'boolean') state.isAuthenticated = saved.isAuthenticated;
       if (saved.currentUser && typeof saved.currentUser === 'object' && saved.currentUser.email) {
@@ -402,6 +411,12 @@ window.TMS.App = (function () {
     }
     if (opts.settingsTab) {
       window.TMS.Screens.settings.activeSection = opts.settingsTab;
+    }
+    if (route === 'upload-tender' && state.uploadedWorkbook && state.uploadedWorkbook.submitted) {
+      state.uploadedWorkbook = null;
+      state.hasUploadedExcel = false;
+      state.activeSheetIdx = 0;
+      state.columnMappings = {};
     }
     state.route = route;
     if (window.location.hash !== '#' + route) {

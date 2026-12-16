@@ -100,13 +100,16 @@ window.TMS.Components = (function () {
     }, 3600);
   }
 
-  function openModal({ title, bodyHtml, footerHtml = '', size = '' }) {
+  let activeModalOnClose = null;
+
+  function openModal({ title, bodyHtml, footerHtml = '', size = '', onClose = null }) {
     const backdrop = document.getElementById('modal-backdrop');
     const panel = document.getElementById('modal-panel');
     const titleEl = document.getElementById('modal-title');
     const bodyEl = document.getElementById('modal-body');
     const footerEl = document.getElementById('modal-footer');
 
+    activeModalOnClose = typeof onClose === 'function' ? onClose : null;
     panel.className = `modal-panel ${size}`;
     titleEl.textContent = title;
     bodyEl.innerHTML = bodyHtml;
@@ -115,16 +118,19 @@ window.TMS.Components = (function () {
     backdrop.classList.add('open');
 
     backdrop.querySelectorAll('[data-modal-close]').forEach(btn => {
-      btn.addEventListener('click', closeModal);
+      btn.addEventListener('click', () => closeModal(false));
     });
   }
 
-  function closeModal() {
+  function closeModal(skipOnClose = false) {
     const backdrop = document.getElementById('modal-backdrop');
     if (backdrop) backdrop.classList.remove('open');
+    const cb = activeModalOnClose;
+    activeModalOnClose = null;
+    if (!skipOnClose && cb) cb();
   }
 
-  function confirmDialog({ title, message, confirmLabel = 'Confirm', confirmClass = 'btn-danger', onConfirm }) {
+  function confirmDialog({ title, message, confirmLabel = 'Confirm', confirmClass = 'btn-danger', onConfirm, onCancel }) {
     openModal({
       title,
       size: 'sm',
@@ -132,12 +138,13 @@ window.TMS.Components = (function () {
       footerHtml: `
         <button class="btn btn-secondary" data-modal-close>Cancel</button>
         <button class="btn ${confirmClass}" id="modal-confirm-action">${escapeHtml(confirmLabel)}</button>
-      `
+      `,
+      onClose: onCancel
     });
     const confirmBtn = document.getElementById('modal-confirm-action');
     if (confirmBtn) {
       confirmBtn.addEventListener('click', () => {
-        closeModal();
+        closeModal(true);
         if (onConfirm) onConfirm();
       });
     }

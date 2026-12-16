@@ -253,8 +253,10 @@ window.TMS.Screens['tender-review'] = {
         const canExport = app.hasPermission ? app.hasPermission('export_approved') : true;
         if (!canExport || !isApproved) return;
         const { escapeHtml } = window.TMS.Components;
-        const workbookName = (app.state.uploadedWorkbook && app.state.uploadedWorkbook.fileName) || 'Tender_Workbook.xlsx';
-        const plan = window.TMS.ExcelReader.buildExportPlan(app.state.uploadedWorkbook, app.state.activeSheetIdx, app.state.lineItems);
+        const exportWb = app.state.activeTenderWorkbook || app.state.uploadedWorkbook;
+        const exportSheetIdx = app.state.activeTenderWorkbook ? (app.state.activeTenderSheetIdx || 0) : app.state.activeSheetIdx;
+        const workbookName = (exportWb && exportWb.fileName) || 'Tender_Workbook.xlsx';
+        const plan = window.TMS.ExcelReader.buildExportPlan(exportWb, exportSheetIdx, app.state.lineItems);
         const colLetters = plan.headers.map((_, i) => i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(65 + (i - 26)));
 
         openModal({
@@ -308,8 +310,8 @@ window.TMS.Screens['tender-review'] = {
         });
         document.getElementById('sim-download-xlsx').addEventListener('click', async () => {
           const { blob, fileName } = await window.TMS.ExcelReader.exportWorkbook({
-            workbook: app.state.uploadedWorkbook,
-            sheetIndex: app.state.activeSheetIdx,
+            workbook: exportWb,
+            sheetIndex: exportSheetIdx,
             lineItems: app.state.lineItems,
             tenderId: app.state.activeTenderId || 'Tender'
           });

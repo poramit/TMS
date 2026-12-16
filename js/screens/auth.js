@@ -16,8 +16,8 @@ window.TMS.Screens.login = {
         <!-- Left Corporate Brand Panel -->
         <div class="login-hero">
           <div style="display:flex; align-items:center; gap:12px; position:relative; z-index:1;">
-            <div class="brand-mark" style="width:40px; height:40px;">
-              ${icon('layers', 22)}
+            <div class="brand-mark" style="width:46px; height:46px;">
+              <img src="assets/bns-logo.jpg" alt="BNS Group Logo" class="brand-logo-img">
             </div>
             <div>
               <div style="font-size:18px; font-weight:700; letter-spacing:0.02em;">BNS Group — TMS</div>
@@ -61,7 +61,10 @@ window.TMS.Screens.login = {
         <div class="login-form-pane">
           <div class="login-card">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
-              <span class="badge badge-navy">BNS Group Portal</span>
+              <div style="display:flex; align-items:center; gap:9px;">
+                <img src="assets/bns-logo.jpg" alt="BNS Group Logo" style="width:32px; height:32px; object-fit:contain; border-radius:50%;">
+                <span class="badge badge-navy">BNS Group Portal</span>
+              </div>
               <span class="badge badge-info">Role Access</span>
             </div>
             <h2>Welcome back</h2>
@@ -77,7 +80,7 @@ window.TMS.Screens.login = {
             <form id="login-form" style="display:flex; flex-direction:column; gap:16px;">
               <div class="form-group">
                 <label class="form-label" for="login-email">BNS Work Email</label>
-                <input id="login-email" type="email" class="form-control" value="tushar.patil@bnsgroup.co.uk" required>
+                <input id="login-email" type="email" class="form-control" value="tushar.patel@bnsgroup.co.uk" required>
               </div>
 
               <div class="form-group">
@@ -108,7 +111,7 @@ window.TMS.Screens.login = {
               <div style="font-weight:600; color:var(--color-text-secondary); margin-bottom:8px;">Quick Fill Accounts (Click to select):</div>
               <div style="display:grid; gap:8px;">
                 <button type="button" class="btn btn-secondary btn-sm" id="quick-login-admin" style="justify-content:space-between; text-align:left; height:auto; padding:8px 10px;">
-                  <span><strong>Tushar Patil</strong> (Admin • Tender Team Leader)</span>
+                  <span><strong>Tushar patel</strong> (Admin • Tender Team Leader)</span>
                   <span class="mono" style="font-size:11px;">Admin@123</span>
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" id="quick-login-sales" style="justify-content:space-between; text-align:left; height:auto; padding:8px 10px;">
@@ -152,7 +155,7 @@ window.TMS.Screens.login = {
     const fillAdmin = document.getElementById('quick-login-admin');
     if (fillAdmin && emailInput && pwdInput) {
       fillAdmin.addEventListener('click', () => {
-        emailInput.value = 'tushar.patil@bnsgroup.co.uk';
+        emailInput.value = 'tushar.patel@bnsgroup.co.uk';
         pwdInput.value = 'Admin@123';
       });
     }
@@ -185,7 +188,7 @@ window.TMS.Screens.login = {
             </p>
             <div class="form-group">
               <label class="form-label">Work Email</label>
-              <input type="email" class="form-control" value="tushar.patil@bnsgroup.co.uk">
+              <input type="email" class="form-control" value="tushar.patel@bnsgroup.co.uk">
             </div>
           `,
           footerHtml: `

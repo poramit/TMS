@@ -53,7 +53,7 @@ window.TMS.Shell = (function () {
           <div class="sidebar-brand">
             <div class="brand-lockup" data-nav="customers">
               <div class="brand-mark">
-                ${icon('layers', 18)}
+                <img src="assets/bns-logo.jpg" alt="BNS Group Logo" class="brand-logo-img">
               </div>
               <div class="brand-text-wrap">
                 <span class="brand-title">BNS Group</span>

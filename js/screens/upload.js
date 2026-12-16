@@ -12,10 +12,10 @@ window.TMS.Screens['upload-tender'] = {
   render(state) {
     const icon = (n, s) => window.TMS.Icons(n, s);
     const { escapeHtml, renderWorkflowStepper } = window.TMS.Components;
-    const wb = state.uploadedWorkbook;
+    const wb = (state.uploadedWorkbook && !state.uploadedWorkbook.submitted) ? state.uploadedWorkbook : null;
     const sheet = wb && wb.sheets ? (wb.sheets[state.activeSheetIdx] || wb.sheets[0]) : null;
-    const selectedCustomer = state.customers.find(c => c.id === state.selectedCustomerId) || state.customers[0] || null;
-    const activeCategory = state.selectedCustomerCategory || (selectedCustomer ? selectedCustomer.category : 'A');
+    const selectedCustomer = state.customers.find(c => c.id === state.selectedCustomerId) || null;
+    const activeCategory = selectedCustomer ? (selectedCustomer.category || 'A') : (state.selectedCustomerCategory || 'A');
     const uploaded = Boolean(state.hasUploadedExcel && wb && sheet);
 
     const colLetters = sheet ? sheet.headers.map((_, i) => i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(65 + (i - 26))) : [];
@@ -339,12 +339,28 @@ window.TMS.Screens['upload-tender'] = {
     // Customer Category A / B / C radio buttons
     document.querySelectorAll('input[name="upload-customer-category"]').forEach(radio => {
       radio.addEventListener('change', () => {
-        const cat = radio.value;
-        app.state.selectedCustomerCategory = cat;
+        const nextCat = radio.value;
         const cust = app.state.customers.find(c => c.id === app.state.selectedCustomerId);
-        if (cust) cust.category = cat;
-        window.TMS.Components.showToast(`Category ${cat} selected`, `Group ${cat} pricing will be used.`, 'info');
-        app.render();
+        const prevCat = app.state.selectedCustomerCategory || (cust ? cust.category : 'A') || 'A';
+        if (nextCat === prevCat) return;
+
+        window.TMS.Components.confirmDialog({
+          title: 'Confirm Category Change',
+          message: cust
+            ? `Change ${cust.name}'s Customer Category from Group ${prevCat} to Group ${nextCat}? Group ${nextCat} pricing will be pulled from BNS Product Master.`
+            : `Change active Customer Category from Group ${prevCat} to Group ${nextCat}?`,
+          confirmLabel: `Confirm Group ${nextCat}`,
+          confirmClass: 'btn-primary',
+          onConfirm: () => {
+            app.state.selectedCustomerCategory = nextCat;
+            if (cust) cust.category = nextCat;
+            window.TMS.Components.showToast(`Category ${nextCat} selected`, `Group ${nextCat} pricing will be used.`, 'info');
+            app.render();
+          },
+          onCancel: () => {
+            app.render();
+          }
+        });
       });
     });
 
@@ -381,9 +397,18 @@ window.TMS.Screens['upload-tender'] = {
         item.addEventListener('click', (e) => {
           e.stopPropagation();
           const custId = item.dataset.pickCustomer;
+          const customerChanged = custId !== app.state.selectedCustomerId;
           app.state.selectedCustomerId = custId;
           const chosen = app.state.customers.find(c => c.id === custId);
           if (chosen) app.state.selectedCustomerCategory = chosen.category || 'A';
+          if (customerChanged || (app.state.uploadedWorkbook && app.state.uploadedWorkbook.submitted)) {
+            app.state.hasUploadedExcel = false;
+            app.state.uploadedWorkbook = null;
+            app.state.activeSheetIdx = 0;
+            app.state.columnMappings = {};
+            this.showErrorDemo = false;
+            this.errorMessage = '';
+          }
           custMenu.classList.remove('open');
           app.render();
         });
@@ -403,9 +428,16 @@ window.TMS.Screens['upload-tender'] = {
     if (custClear && custInput) {
       custClear.addEventListener('click', (e) => {
         e.stopPropagation();
-        custInput.value = '';
-        custInput.focus();
-        renderSuggestions('');
+        app.state.selectedCustomerId = null;
+        app.state.hasUploadedExcel = false;
+        app.state.uploadedWorkbook = null;
+        app.state.activeSheetIdx = 0;
+        app.state.columnMappings = {};
+        this.showErrorDemo = false;
+        this.errorMessage = '';
+        app.render();
+        const freshInput = document.getElementById('upload-customer-search');
+        if (freshInput) freshInput.focus();
       });
     }
 

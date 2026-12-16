@@ -76,6 +76,7 @@ window.TMS.MockData = {
 
   permissionDefs: [
     { key: 'manage_customers', label: 'Manage Customers (Customer Management)' },
+    { key: 'edit_customer', label: 'Edit Customer Account Info (Category, Contact, Email, Phone)' },
     { key: 'upload_map', label: 'Upload & Map Customer Tender Excel' },
     { key: 'match_products', label: 'Match Tender Products' },
     { key: 'edit_price', label: 'Edit Final Tender Prices' },
@@ -89,6 +90,7 @@ window.TMS.MockData = {
   defaultRolePermissions: {
     'Admin': {
       manage_customers: true,
+      edit_customer: true,
       upload_map: true,
       match_products: true,
       edit_price: true,
@@ -100,6 +102,7 @@ window.TMS.MockData = {
     },
     'Sales Team': {
       manage_customers: true,
+      edit_customer: false,
       upload_map: true,
       match_products: true,
       edit_price: false,
@@ -111,6 +114,7 @@ window.TMS.MockData = {
     },
     'Tender Team': {
       manage_customers: true,
+      edit_customer: true,
       upload_map: true,
       match_products: true,
       edit_price: true,
@@ -122,6 +126,7 @@ window.TMS.MockData = {
     },
     'Commercial Approver': {
       manage_customers: false,
+      edit_customer: false,
       upload_map: false,
       match_products: false,
       edit_price: false,

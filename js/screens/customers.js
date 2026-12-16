@@ -97,11 +97,105 @@ window.TMS.Screens.customers = {
     });
   },
 
+  openEditCustomerModal(app, cust) {
+    if (!cust) return;
+    const { openModal, closeModal, showToast, escapeHtml } = window.TMS.Components;
+    const contactVal = cust.contact && cust.contact !== '—' ? cust.contact : '';
+    const emailVal = cust.email && cust.email !== '—' ? cust.email : '';
+    const phoneVal = cust.phone && cust.phone !== '—' ? cust.phone : '';
+
+    openModal({
+      title: `Edit Customer Account — ${cust.name}`,
+      size: 'sm',
+      bodyHtml: `
+        <div style="display:grid; gap:13px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="form-group">
+              <label class="form-label">Customer Name</label>
+              <input class="form-control" value="${escapeHtml(cust.name)}" disabled>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Customer A/c No</label>
+              <input class="form-control mono" value="${escapeHtml(cust.code)}" disabled>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Customer Category Type <span class="req">*</span></label>
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:2px;">
+              ${['A', 'B', 'C'].map(cat => `
+                <label style="display:flex; align-items:center; justify-content:center; gap:7px; padding:9px 10px; border:1px solid var(--color-border-strong); border-radius:7px; cursor:pointer; background:var(--color-bg-subtle); font-weight:600; font-size:13px;">
+                  <input type="radio" name="ec-category" value="${cat}" ${(cust.category || 'A') === cat ? 'checked' : ''} style="accent-color:var(--color-blue-600);">
+                  <span>Group ${cat}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Contact Person</label>
+            <input id="ec-contact" class="form-control" placeholder="e.g., Contact Name" value="${escapeHtml(contactVal)}">
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input id="ec-email" type="email" class="form-control" placeholder="buying@customer.co.uk" value="${escapeHtml(emailVal)}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone</label>
+              <input id="ec-phone" class="form-control" placeholder="+44 ..." value="${escapeHtml(phoneVal)}">
+            </div>
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button class="btn btn-primary" id="save-edit-cust">Save Changes</button>
+      `
+    });
+
+    document.getElementById('save-edit-cust').addEventListener('click', () => {
+      const catEl = document.querySelector('input[name="ec-category"]:checked');
+      const nextCat = catEl ? catEl.value : (cust.category || 'A');
+      const prevCat = cust.category || 'A';
+      const nextContact = document.getElementById('ec-contact').value.trim() || '—';
+      const nextEmail = document.getElementById('ec-email').value.trim() || '—';
+      const nextPhone = document.getElementById('ec-phone').value.trim() || '—';
+
+      const applySave = () => {
+        cust.category = nextCat;
+        cust.contact = nextContact;
+        cust.email = nextEmail;
+        cust.phone = nextPhone;
+        if (app.state.selectedCustomerId === cust.id) {
+          app.state.selectedCustomerCategory = cust.category;
+        }
+        showToast('Customer updated', `${cust.name} (Category ${cust.category}) account info saved.`, 'success');
+        app.render();
+      };
+
+      closeModal(true);
+      if (nextCat !== prevCat) {
+        window.TMS.Components.confirmDialog({
+          title: 'Confirm Category Change',
+          message: `Change ${cust.name}'s Customer Category from Group ${prevCat} to Group ${nextCat}? This changes the BNS Product Master pricing tier used for this customer.`,
+          confirmLabel: `Confirm Group ${nextCat}`,
+          confirmClass: 'btn-primary',
+          onConfirm: applySave,
+          onCancel: () => app.render()
+        });
+      } else {
+        applySave();
+      }
+    });
+  },
+
   render(state) {
     const icon = (n, s) => window.TMS.Icons(n, s);
     const { escapeHtml } = window.TMS.Components;
     const customers = state.customers || [];
     const selected = customers.find(c => c.id === this.selectedId) || customers[0] || null;
+    const canEditCustomer = window.TMS.App && window.TMS.App.hasPermission
+      ? window.TMS.App.hasPermission('edit_customer')
+      : true;
 
     if (!customers.length) {
       return `
@@ -195,7 +289,10 @@ window.TMS.Screens.customers = {
               </div>
               <div style="display:flex; gap:6px; align-items:center;">
                 ${this.categoryBadge(selected.category)}
-                <button class="icon-btn danger" id="btn-del-cust" title="Delete Customer">${icon('trash', 14)}</button>
+                ${canEditCustomer ? `
+                  <button class="btn btn-secondary btn-sm" id="btn-edit-cust" title="Edit Customer Account Info">${icon('edit', 13)} Edit Info</button>
+                  <button class="icon-btn danger" id="btn-del-cust" title="Delete Customer">${icon('trash', 14)}</button>
+                ` : ''}
               </div>
             </div>
             <div class="card-body" style="display:flex; flex-direction:column; gap:16px;">
@@ -210,12 +307,13 @@ window.TMS.Screens.customers = {
                 <label class="form-label">Customer Category Type (Pricing Tier)</label>
                 <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
                   ${['A', 'B', 'C'].map(cat => `
-                    <label style="display:flex; align-items:center; justify-content:center; gap:7px; padding:8px; border:1px solid ${selected.category === cat ? 'var(--color-blue-600)' : 'var(--color-border)'}; border-radius:7px; cursor:pointer; background:${selected.category === cat ? 'var(--color-blue-50)' : '#fff'}; font-weight:600; font-size:13px;">
-                      <input type="radio" name="detail-cust-cat" value="${cat}" ${selected.category === cat ? 'checked' : ''} style="accent-color:var(--color-blue-600);">
+                    <label style="display:flex; align-items:center; justify-content:center; gap:7px; padding:8px; border:1px solid ${selected.category === cat ? 'var(--color-blue-600)' : 'var(--color-border)'}; border-radius:7px; cursor:${canEditCustomer ? 'pointer' : 'not-allowed'}; background:${selected.category === cat ? 'var(--color-blue-50)' : '#fff'}; font-weight:600; font-size:13px; ${canEditCustomer ? '' : 'opacity:0.75;'}">
+                      <input type="radio" name="detail-cust-cat" value="${cat}" ${selected.category === cat ? 'checked' : ''} ${canEditCustomer ? '' : 'disabled'} style="accent-color:var(--color-blue-600);">
                       <span>Group ${cat}</span>
                     </label>
                   `).join('')}
                 </div>
+                ${!canEditCustomer ? `<span class="form-hint">Editing customer account info requires Admin or Tender Team rights.</span>` : ''}
               </div>
 
               <div>
@@ -269,19 +367,47 @@ window.TMS.Screens.customers = {
     if (addBtn) addBtn.addEventListener('click', () => this.openAddCustomerModal(app));
     if (emptyAddBtn) emptyAddBtn.addEventListener('click', () => this.openAddCustomerModal(app));
 
+    const canEditCustomer = app.hasPermission ? app.hasPermission('edit_customer') : true;
+
+    const editBtn = document.getElementById('btn-edit-cust');
+    if (editBtn && canEditCustomer) {
+      editBtn.addEventListener('click', () => {
+        const cust = app.state.customers.find(c => c.id === (this.selectedId || (app.state.customers[0] && app.state.customers[0].id)));
+        if (cust) this.openEditCustomerModal(app, cust);
+      });
+    }
+
     document.querySelectorAll('input[name="detail-cust-cat"]').forEach(radio => {
       radio.addEventListener('change', () => {
+        if (!canEditCustomer) return;
         const cust = app.state.customers.find(c => c.id === (this.selectedId || (app.state.customers[0] && app.state.customers[0].id)));
-        if (cust) {
-          cust.category = radio.value;
-          window.TMS.Components.showToast('Category updated', `${cust.name} set to Group ${cust.category}.`, 'info');
-          app.render();
-        }
+        if (!cust) return;
+        const prevCat = cust.category || 'A';
+        const nextCat = radio.value;
+        if (nextCat === prevCat) return;
+
+        window.TMS.Components.confirmDialog({
+          title: 'Confirm Category Change',
+          message: `Change ${cust.name}'s Customer Category from Group ${prevCat} to Group ${nextCat}? This changes the BNS Product Master pricing tier used for this customer.`,
+          confirmLabel: `Confirm Group ${nextCat}`,
+          confirmClass: 'btn-primary',
+          onConfirm: () => {
+            cust.category = nextCat;
+            if (app.state.selectedCustomerId === cust.id) {
+              app.state.selectedCustomerCategory = cust.category;
+            }
+            window.TMS.Components.showToast('Category updated', `${cust.name} set to Group ${cust.category}.`, 'info');
+            app.render();
+          },
+          onCancel: () => {
+            app.render();
+          }
+        });
       });
     });
 
     const delBtn = document.getElementById('btn-del-cust');
-    if (delBtn) {
+    if (delBtn && canEditCustomer) {
       delBtn.addEventListener('click', () => {
         const cust = app.state.customers.find(c => c.id === (this.selectedId || (app.state.customers[0] && app.state.customers[0].id)));
         if (!cust) return;

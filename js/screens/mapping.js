@@ -511,6 +511,11 @@ window.TMS.Screens['product-mapping'] = {
 
         app.state.tenders.unshift(tenderRecord);
         app.state.activeTenderId = tenderId;
+        if (app.state.uploadedWorkbook) {
+          app.state.uploadedWorkbook.submitted = true;
+          app.state.activeTenderWorkbook = app.state.uploadedWorkbook;
+          app.state.activeTenderSheetIdx = app.state.activeSheetIdx || 0;
+        }
         if (cust) cust.totalTenders += 1;
 
         app.state.activities.unshift({
