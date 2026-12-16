@@ -8,9 +8,9 @@ window.TMS = window.TMS || {};
 
 window.TMS.MockData = {
   currentUser: {
-    name: 'Tushar Patil',
+    name: 'Tushar Patel',
     initials: 'TP',
-    email: 'tushar.patil@bnsgroup.co.uk',
+    email: 'tushar.patel@bnsgroup.co.uk',
     role: 'Admin',
     title: 'Tender Team Leader',
     department: 'BNS Group • Tender & Pricing',
@@ -139,7 +139,7 @@ window.TMS.MockData = {
   },
 
   teamUsers: [
-    { name: 'Tushar Patil', initials: 'TP', email: 'tushar.patil@bnsgroup.co.uk', password: 'Admin@123', role: 'Admin', title: 'Tender Team Leader', department: 'BNS Group • Tender & Pricing', phone: '+44 20 7946 0812', status: 'Active', lastActive: 'Online now' },
+    { name: 'Tushar Patel', initials: 'TP', email: 'tushar.patel@bnsgroup.co.uk', password: 'Admin@123', role: 'Admin', title: 'Tender Team Leader', department: 'BNS Group • Tender & Pricing', phone: '+44 20 7946 0812', status: 'Active', lastActive: 'Online now' },
     { name: 'Amit Porwal', initials: 'AP', email: 'amit.porwal@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Member', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0834', status: 'Active', lastActive: 'Online now' },
     { name: 'Hannah Reid', initials: 'HR', email: 'hannah.reid@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Team Lead', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0845', status: 'Active', lastActive: '10 mins ago' },
     { name: 'Oliver Grant', initials: 'OG', email: 'oliver.grant@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Executive', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0861', status: 'Active', lastActive: '42 mins ago' },

@@ -218,9 +218,25 @@ window.TMS.App = (function () {
       if (typeof saved.isAuthenticated === 'boolean') state.isAuthenticated = saved.isAuthenticated;
       if (saved.currentUser && typeof saved.currentUser === 'object' && saved.currentUser.email) {
         state.currentUser = saved.currentUser;
+        if (String(state.currentUser.email).toLowerCase() === 'tushar.patil@bnsgroup.co.uk') {
+          state.currentUser.name = data.currentUser.name;
+          state.currentUser.email = data.currentUser.email;
+        }
       }
       if (Array.isArray(saved.users) && saved.users.length) {
-        state.users = saved.users;
+        const defaultAdmin = (data.teamUsers || [])[0];
+        const migrated = saved.users.map(u => {
+          if (u && String(u.email || '').toLowerCase() === 'tushar.patil@bnsgroup.co.uk' && defaultAdmin) {
+            return { ...u, name: defaultAdmin.name, email: defaultAdmin.email, initials: defaultAdmin.initials };
+          }
+          return u;
+        });
+        (data.teamUsers || []).forEach(du => {
+          if (!migrated.some(u => u && String(u.email || '').toLowerCase() === String(du.email || '').toLowerCase())) {
+            migrated.unshift(JSON.parse(JSON.stringify(du)));
+          }
+        });
+        state.users = migrated;
       }
       if (saved.rolePermissions && typeof saved.rolePermissions === 'object') {
         const defaults = JSON.parse(JSON.stringify(data.defaultRolePermissions || {}));
@@ -268,7 +284,7 @@ window.TMS.App = (function () {
       localStorage.setItem(PRODUCT_MASTER_STORAGE_KEY, JSON.stringify(payload));
       return { ok: true };
     } catch (err) {
-      idbSet(IDB_PRODUCT_KEY, payload).catch(() => {});
+      idbSet(IDB_PRODUCT_KEY, payload).catch(() => { });
       return { ok: false, error: err && err.message ? err.message : 'Storage quota exceeded' };
     }
   }
@@ -446,7 +462,7 @@ window.TMS.App = (function () {
         <div class="empty-state" style="padding:56px 24px;">
           <div class="empty-state-icon" style="color:var(--color-warning-700);">${icon('shield', 28)}</div>
           <h4>Access Restricted for ${escapeHtml(state.currentUser ? state.currentUser.role : 'Current Role')}</h4>
-          <p>Your account (<strong>${escapeHtml(state.currentUser ? state.currentUser.name : '')}</strong>) does not currently have permission to open <code>${escapeHtml(route)}</code>. Contact Admin (<strong>Tushar Patil</strong>) under <strong>Settings → Roles &amp; Permissions</strong> to enable this right.</p>
+          <p>Your account (<strong>${escapeHtml(state.currentUser ? state.currentUser.name : '')}</strong>) does not currently have permission to open <code>${escapeHtml(route)}</code>. Contact Admin (<strong>Tushar Patel</strong>) under <strong>Settings → Roles &amp; Permissions</strong> to enable this right.</p>
           <button class="btn btn-primary" data-nav="${homeRoute}">Go to Permitted Workspace</button>
         </div>
       </div>

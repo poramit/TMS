@@ -111,7 +111,7 @@ window.TMS.Screens.login = {
               <div style="font-weight:600; color:var(--color-text-secondary); margin-bottom:8px;">Quick Fill Accounts (Click to select):</div>
               <div style="display:grid; gap:8px;">
                 <button type="button" class="btn btn-secondary btn-sm" id="quick-login-admin" style="justify-content:space-between; text-align:left; height:auto; padding:8px 10px;">
-                  <span><strong>Tushar patel</strong> (Admin • Tender Team Leader)</span>
+                  <span><strong>Tushar Patel</strong> (Admin • Tender Team Leader)</span>
                   <span class="mono" style="font-size:11px;">Admin@123</span>
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" id="quick-login-sales" style="justify-content:space-between; text-align:left; height:auto; padding:8px 10px;">
