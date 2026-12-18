@@ -125,13 +125,6 @@ window.TMS.Shell = (function () {
             </div>
 
             <div class="topbar-right">
-              <div class="global-search-wrap">
-                <span class="global-search-icon">${icon('search', 15)}</span>
-                <input type="text" id="global-search-input" class="global-search-input" placeholder="Search tenders, SKUs, customers..." autocomplete="off">
-                <span class="global-search-kbd">/</span>
-                <div class="global-search-dropdown" id="global-search-dropdown"></div>
-              </div>
-
               <!-- User Profile -->
               <div class="popover-anchor">
                 <button class="topbar-profile-btn" id="btn-profile-menu">
@@ -190,74 +183,6 @@ window.TMS.Shell = (function () {
       profBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         profPop.classList.toggle('open');
-      });
-    }
-
-    // Global Search
-    const searchInput = document.getElementById('global-search-input');
-    const searchDrop = document.getElementById('global-search-dropdown');
-    if (searchInput && searchDrop) {
-      searchInput.addEventListener('click', (e) => e.stopPropagation());
-      searchInput.addEventListener('input', () => {
-        const q = searchInput.value.trim().toLowerCase();
-        if (!q) {
-          searchDrop.classList.remove('open');
-          return;
-        }
-        const tMatches = app.canAccessRoute('tenders') ? app.state.tenders.filter(t =>
-          t.id.toLowerCase().includes(q) || t.reference.toLowerCase().includes(q) || t.customerName.toLowerCase().includes(q)
-        ).slice(0, 3) : [];
-        const pMatches = app.hasPermission('product_master') ? app.state.products.filter(p =>
-          p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
-        ).slice(0, 3) : [];
-        const pipMatches = [];
-        if (app.hasPermission('pip_master')) {
-          const pipList = app.state.pipMaster || [];
-          for (let i = 0; i < pipList.length && pipMatches.length < 3; i++) {
-            const r = pipList[i];
-            if ((r.pipCode && r.pipCode.toLowerCase().includes(q)) || (r.bnsCode && r.bnsCode.toLowerCase().includes(q))) {
-              pipMatches.push(r);
-            }
-          }
-        }
-        const cMatches = app.hasPermission('manage_customers') ? app.state.customers.filter(c =>
-          c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
-        ).slice(0, 2) : [];
-
-        if (!tMatches.length && !pMatches.length && !pipMatches.length && !cMatches.length) {
-          searchDrop.innerHTML = `<div style="padding:14px; font-size:12.5px; color:var(--color-text-muted); text-align:center;">No matching tenders, products, PIP codes, or customers.</div>`;
-        } else {
-          searchDrop.innerHTML = `
-            <div style="padding:6px;">
-              ${tMatches.map(t => `
-                <button class="settings-nav-btn" data-nav="tender-processing" style="justify-content:space-between;">
-                  <span><strong>${escapeHtml(t.id)}</strong> — ${escapeHtml(t.customerName)}</span>
-                  <span style="font-size:11px; color:var(--color-text-muted);">Tender</span>
-                </button>
-              `).join('')}
-              ${pMatches.map(p => `
-                <button class="settings-nav-btn" data-nav="product-master" style="justify-content:space-between;">
-                  <span><span class="mono">${escapeHtml(p.code)}</span> — ${escapeHtml(p.name.slice(0, 26))}...</span>
-                  <span style="font-size:11px; color:var(--color-text-muted);">Product</span>
-                </button>
-              `).join('')}
-              ${pipMatches.map(r => `
-                <button class="settings-nav-btn" data-nav="pip-master" style="justify-content:space-between;">
-                  <span><span class="mono">${escapeHtml(r.pipCode)}</span> → <span class="mono">${escapeHtml(r.bnsCode)}</span></span>
-                  <span style="font-size:11px; color:var(--color-text-muted);">PIP Code</span>
-                </button>
-              `).join('')}
-              ${cMatches.map(c => `
-                <button class="settings-nav-btn" data-nav="customers" style="justify-content:space-between;">
-                  <span><strong>${escapeHtml(c.name)}</strong></span>
-                  <span style="font-size:11px; color:var(--color-text-muted);">Customer</span>
-                </button>
-              `).join('')}
-            </div>
-          `;
-          app.bindNavLinks(searchDrop);
-        }
-        searchDrop.classList.add('open');
       });
     }
 

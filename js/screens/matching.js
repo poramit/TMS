@@ -10,7 +10,7 @@ window.TMS.Screens['product-matching'] = {
 
   render(state) {
     const icon = (n, s) => window.TMS.Icons(n, s);
-    const { escapeHtml, statusBadge, renderWorkflowStepper } = window.TMS.Components;
+    const { escapeHtml, statusBadge, renderWorkflowStepper, renderCustomerContextStrip } = window.TMS.Components;
 
     const items = state.lineItems;
     if (!items.length) {
@@ -58,6 +58,8 @@ window.TMS.Screens['product-matching'] = {
       </div>
 
       ${renderWorkflowStepper(4)}
+
+      ${renderCustomerContextStrip(state, `${counts.Matched} of ${items.length} Matched`)}
 
       <!-- Reference-Style Product Matching Table -->
       <div class="match-card-shell">

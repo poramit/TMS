@@ -19,18 +19,6 @@ class TokenResponse(BaseModel):
     role: str
 
 
-class CustomerTemplateOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    template_name: str
-    sheet_name: str
-    header_row: int
-    column_mappings_json: dict[str, Any]
-    is_default: bool
-    last_used_at: Optional[datetime] = None
-
-
 class CustomerCreate(BaseModel):
     customer_code: str = Field(..., max_length=40)
     customer_name: str = Field(..., max_length=180)
@@ -50,7 +38,6 @@ class CustomerOut(BaseModel):
     contact_person: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
-    templates: list[CustomerTemplateOut] = []
 
 
 class ProductCreate(BaseModel):
@@ -114,8 +101,6 @@ class ColumnMappingSubmit(BaseModel):
     sheet_name: str
     header_row: int = 1
     column_mappings: dict[str, str]
-    save_as_template: bool = False
-    template_name: Optional[str] = None
 
 
 class LineMatchUpdate(BaseModel):
@@ -174,7 +159,6 @@ class TenderOut(BaseModel):
     sheet_name: Optional[str] = None
     header_row: int
     tender_date: date
-    deadline: Optional[date] = None
     has_target_price: bool
     total_lines: int
     matched_lines: int

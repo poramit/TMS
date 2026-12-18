@@ -9,15 +9,13 @@ USE bns_tms;
 INSERT INTO roles (name, permissions_json) VALUES
   ('Admin', JSON_ARRAY('upload', 'map', 'match', 'edit_price', 'master_edit', 'approve', 'export', 'manage_users')),
   ('Sales Team', JSON_ARRAY('upload', 'map', 'match', 'award_track')),
-  ('Tender Team', JSON_ARRAY('match', 'edit_price', 'master_edit', 'approve', 'export')),
-  ('Commercial Approver', JSON_ARRAY('approve', 'export', 'view_reports'))
+  ('Tender Team', JSON_ARRAY('match', 'edit_price', 'master_edit', 'approve', 'export'))
 ON DUPLICATE KEY UPDATE permissions_json = VALUES(permissions_json);
 
 -- Run backend/init_passwords.py to set valid bcrypt hashes for demo login
 INSERT INTO users (full_name, email, password_hash, role_id, department, phone) VALUES
   ('Tushar Patel', 'tushar.patel@bnsgroup.co.uk', '$2b$12$placeholder', (SELECT id FROM roles WHERE name='Tender Team'), 'BNS Group • Tender & Pricing', '+44 20 7946 0812'),
-  ('Hannah Reid', 'hannah.reid@bnsgroup.co.uk', '$2b$12$placeholder', (SELECT id FROM roles WHERE name='Sales Team'), 'BNS Group • Pharmacy Sales', '+44 20 7946 0845'),
-  ('Daniel Hughes', 'daniel.hughes@bnsgroup.co.uk', '$2b$12$placeholder', (SELECT id FROM roles WHERE name='Commercial Approver'), 'BNS Group • Commercial', '+44 20 7946 0899')
+  ('Hannah Reid', 'hannah.reid@bnsgroup.co.uk', '$2b$12$placeholder', (SELECT id FROM roles WHERE name='Sales Team'), 'BNS Group • Pharmacy Sales', '+44 20 7946 0845')
 ON DUPLICATE KEY UPDATE full_name = VALUES(full_name);
 
 -- Sample rows from New Microsoft Excel Worksheet.xlsx (use backend/import_master_cli.py to load all 2,622 rows)

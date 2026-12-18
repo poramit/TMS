@@ -225,18 +225,23 @@ window.TMS.App = (function () {
       }
       if (Array.isArray(saved.users) && saved.users.length) {
         const defaultAdmin = (data.teamUsers || [])[0];
-        const migrated = saved.users.map(u => {
-          if (u && String(u.email || '').toLowerCase() === 'tushar.patil@bnsgroup.co.uk' && defaultAdmin) {
-            return { ...u, name: defaultAdmin.name, email: defaultAdmin.email, initials: defaultAdmin.initials };
-          }
-          return u;
-        });
+        const migrated = saved.users
+          .filter(u => u && u.role !== 'Commercial Approver')
+          .map(u => {
+            if (String(u.email || '').toLowerCase() === 'tushar.patil@bnsgroup.co.uk' && defaultAdmin) {
+              return { ...u, name: defaultAdmin.name, email: defaultAdmin.email, initials: defaultAdmin.initials };
+            }
+            return u;
+          });
         (data.teamUsers || []).forEach(du => {
           if (!migrated.some(u => u && String(u.email || '').toLowerCase() === String(du.email || '').toLowerCase())) {
             migrated.unshift(JSON.parse(JSON.stringify(du)));
           }
         });
         state.users = migrated;
+      }
+      if (state.currentUser && state.currentUser.role === 'Commercial Approver') {
+        state.isAuthenticated = false;
       }
       if (saved.rolePermissions && typeof saved.rolePermissions === 'object') {
         const defaults = JSON.parse(JSON.stringify(data.defaultRolePermissions || {}));
@@ -251,6 +256,13 @@ window.TMS.App = (function () {
         });
         state.rolePermissions = merged;
       }
+      // Strip any legacy saved template arrays or deadlines from persisted records
+      (state.customers || []).forEach(c => {
+        if (c && 'templates' in c) delete c.templates;
+      });
+      (state.tenders || []).forEach(t => {
+        if (t && 'deadline' in t) delete t.deadline;
+      });
     } catch (e) {
       // Ignore corrupt saved state
     }
@@ -507,20 +519,13 @@ window.TMS.App = (function () {
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
-        const search = document.getElementById('global-search-input');
-        if (search) {
-          e.preventDefault();
-          search.focus();
-        }
-      }
       if (e.key === 'Escape') {
         window.TMS.Components.closeModal();
       }
     });
 
     document.addEventListener('click', () => {
-      ['profile-popover', 'global-search-dropdown', 'customer-suggest-menu'].forEach(id => {
+      ['profile-popover', 'customer-suggest-menu'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });

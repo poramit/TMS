@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS users (
 ) ENGINE=InnoDB;
 
 -- ----------------------------------------------------------------------------
--- 2. Customers & Saved Multi-Format Excel Templates
+-- 2. Customers
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS customers (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -47,20 +47,6 @@ CREATE TABLE IF NOT EXISTS customers (
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_customers_name (customer_name)
-) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS customer_excel_templates (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  customer_id INT NOT NULL,
-  template_name VARCHAR(160) NOT NULL,
-  sheet_name VARCHAR(120) NOT NULL,
-  header_row INT NOT NULL DEFAULT 1,
-  column_mappings_json JSON NOT NULL,
-  is_default TINYINT(1) NOT NULL DEFAULT 0,
-  last_used_at TIMESTAMP NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT fk_tpl_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
-  INDEX idx_tpl_customer (customer_id)
 ) ENGINE=InnoDB;
 
 -- ----------------------------------------------------------------------------
@@ -116,7 +102,6 @@ CREATE TABLE IF NOT EXISTS tenders (
   tender_code VARCHAR(40) NOT NULL UNIQUE,
   reference_no VARCHAR(100) NOT NULL,
   customer_id INT NOT NULL,
-  template_id INT NULL,
   assigned_to INT NULL,
   team_stage ENUM('Sales Team', 'Tender Team', 'Tender Team (Rework)', 'Completed', 'Rework Needed', 'Exported & Tracked') NOT NULL DEFAULT 'Sales Team',
   status ENUM('Pending Upload', 'Mapping Required', 'Matching in Progress', 'Pending Review', 'Approved', 'Exported', 'Returned') NOT NULL DEFAULT 'Pending Upload',
@@ -127,7 +112,6 @@ CREATE TABLE IF NOT EXISTS tenders (
   header_row INT NOT NULL DEFAULT 1,
   column_mappings_json JSON NULL,
   tender_date DATE NOT NULL,
-  deadline DATE NULL,
   has_target_price TINYINT(1) NOT NULL DEFAULT 0,
   total_lines INT NOT NULL DEFAULT 0,
   matched_lines INT NOT NULL DEFAULT 0,
@@ -139,7 +123,6 @@ CREATE TABLE IF NOT EXISTS tenders (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_tenders_customer FOREIGN KEY (customer_id) REFERENCES customers(id),
-  CONSTRAINT fk_tenders_template FOREIGN KEY (template_id) REFERENCES customer_excel_templates(id) ON DELETE SET NULL,
   CONSTRAINT fk_tenders_assignee FOREIGN KEY (assigned_to) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_tenders_status (status),
   INDEX idx_tenders_customer (customer_id)

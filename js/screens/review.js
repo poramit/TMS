@@ -10,7 +10,7 @@ window.TMS.Screens['tender-review'] = {
 
   render(state) {
     const icon = (n, s) => window.TMS.Icons(n, s);
-    const { escapeHtml, fmtCurrency, statusBadge, renderWorkflowStepper } = window.TMS.Components;
+    const { escapeHtml, fmtCurrency, statusBadge, renderWorkflowStepper, renderCustomerContextStrip } = window.TMS.Components;
 
     const items = state.lineItems;
     if (!items.length) {
@@ -65,6 +65,8 @@ window.TMS.Screens['tender-review'] = {
       </div>
 
       ${renderWorkflowStepper(isApproved ? 6 : 5)}
+
+      ${renderCustomerContextStrip(state, `${matchedProducts} of ${totalProducts} Matched`)}
 
       ${isApproved ? `
         <div class="alert alert-success" style="margin-bottom:18px; justify-content:space-between; align-items:center;">
@@ -263,6 +265,7 @@ window.TMS.Screens['tender-review'] = {
           title: 'Step 6 — Native Customer Format Export Preview',
           size: 'lg',
           bodyHtml: `
+            ${window.TMS.Components.renderCustomerContextStrip(app.state, 'Ready for Export')}
             <div class="alert alert-info" style="margin-bottom:14px;">
               <div>${window.TMS.Icons('spreadsheet', 18)}</div>
               <div>

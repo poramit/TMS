@@ -89,6 +89,8 @@ window.TMS.Screens['tender-processing'] = {
 
       ${renderWorkflowStepper(4)}
 
+      ${window.TMS.Components.renderCustomerContextStrip(state, `${state.lineItems.length} Line Items`)}
+
       ${unmatchedCount > 0 ? `
         <div class="alert alert-warning" style="margin-bottom:16px; justify-content:space-between; align-items:center; flex-wrap:wrap;">
           <div style="display:flex; align-items:center; gap:10px;">

@@ -15,7 +15,7 @@ mysql -u root -p < database\schema.sql
 mysql -u root -p < database\seed.sql
 ```
 
-This creates the `bns_tms` database with all 10 tables (`roles`, `users`, `customers`, `customer_excel_templates`, `bns_product_master`, `product_match_aliases`, `tenders`, `tender_line_items`, `price_modification_logs`, `export_logs`, `award_outcomes`) and BNS Group seed records.
+This creates the `bns_tms` database with tables (`roles`, `users`, `customers`, `bns_product_master`, `product_match_aliases`, `tenders`, `tender_line_items`, `price_modification_logs`, `export_logs`, `award_outcomes`) and BNS Group seed records.
 
 ---
 
@@ -61,7 +61,7 @@ uvicorn app.main:app --reload --port 8000
 | Domain | Endpoints |
 | :--- | :--- |
 | **Auth** | `POST /api/auth/login` |
-| **Customers & Templates** | `GET /api/customers`, `POST /api/customers`, `GET /api/customers/{id}` |
+| **Customers** | `GET /api/customers`, `POST /api/customers`, `GET /api/customers/{id}` |
 | **BNS Product Master** | `GET /api/products`, `POST /api/products`, `POST /api/products/import-excel` |
 | **Tender Workflow** | `POST /api/tenders/upload` (mandatory `.xls`/`.xlsx`), `POST /api/tenders/{id}/mapping`, `GET /api/tenders/{id}/lines`, `PATCH /api/tenders/{id}/lines/{line_id}/match`, `PATCH /api/tenders/{id}/lines/{line_id}/price`, `POST /api/tenders/{id}/approve`, `POST /api/tenders/{id}/return`, `GET /api/tenders/{id}/export`, `POST /api/tenders/{id}/award-outcome` |
 | **Reports** | `GET /api/reports/dashboard-summary`, `GET /api/reports/award-outcomes`, `GET /api/reports/price-modifications`, `GET /api/reports/export-history` |

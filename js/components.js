@@ -55,7 +55,7 @@ window.TMS.Components = (function () {
   function renderWorkflowStepper(activeStep) {
     const steps = [
       { num: 1, label: 'Upload Excel', route: 'upload-tender' },
-      { num: 2, label: 'Select Worksheet', route: 'upload-tender' },
+      { num: 2, label: 'Preview Excel', route: 'upload-tender' },
       { num: 3, label: 'Map Columns', route: 'product-mapping' },
       { num: 4, label: 'Match Products', route: 'product-matching' },
       { num: 5, label: 'Review Tender', route: 'tender-review' },
@@ -76,6 +76,60 @@ window.TMS.Components = (function () {
             </div>
           `;
         }).join('')}
+      </div>
+    `;
+  }
+
+  function renderCustomerContextStrip(state, rightBadgeText = '') {
+    const activeTender = (state.tenders || []).find(t => t.id === state.activeTenderId) || null;
+    const custId = (activeTender && activeTender.customerId) || state.selectedCustomerId;
+    const custNameFallback = activeTender && activeTender.customerName;
+    const cust = (state.customers || []).find(c =>
+      (custId && c.id === custId) || (custNameFallback && c.name === custNameFallback)
+    ) || null;
+
+    const customerName = (cust && cust.name) || custNameFallback || 'Customer';
+    const category = (activeTender && activeTender.customerCategory) || (cust && cust.category) || state.selectedCustomerCategory || 'A';
+
+    const wb = state.activeTenderWorkbook || state.uploadedWorkbook;
+    const sheetIdx = state.activeTenderWorkbook ? (state.activeTenderSheetIdx || 0) : (state.activeSheetIdx || 0);
+    const sheet = wb && wb.sheets ? (wb.sheets[sheetIdx] || wb.sheets[0]) : null;
+
+    const fileName = (wb && wb.fileName) || (activeTender && activeTender.fileName) || '—';
+    const sheetName = (sheet && sheet.name) || (activeTender && activeTender.sheetName) || 'Sheet1';
+    const tenderRef = (activeTender && activeTender.reference) || (wb && wb.tenderRef) || '—';
+    const lineCount = (state.lineItems && state.lineItems.length) || (sheet && sheet.rows) || (activeTender && activeTender.lineCount) || 0;
+    const badgeText = rightBadgeText || `${lineCount} Line Items`;
+
+    return `
+      <div class="context-strip">
+        <div class="context-strip-items">
+          <div>
+            <div class="context-kv-label">Selected Customer</div>
+            <div class="context-kv-value">${escapeHtml(customerName)}</div>
+          </div>
+          <div>
+            <div class="context-kv-label">Category</div>
+            <div class="context-kv-value">Category ${escapeHtml(category)}</div>
+          </div>
+          <div>
+            <div class="context-kv-label">Tender Reference</div>
+            <div class="context-kv-value">${escapeHtml(tenderRef)}</div>
+          </div>
+          <div>
+            <div class="context-kv-label">Excel File Name</div>
+            <div class="context-kv-value mono">${escapeHtml(fileName)}</div>
+          </div>
+          <div>
+            <div class="context-kv-label">Worksheet Name</div>
+            <div class="context-kv-value mono">${escapeHtml(sheetName)}</div>
+          </div>
+        </div>
+        <div>
+          <span class="badge" style="background:rgba(255,255,255,0.14); color:#fff; border-color:rgba(255,255,255,0.22);">
+            ${escapeHtml(badgeText)}
+          </span>
+        </div>
       </div>
     `;
   }
@@ -168,6 +222,7 @@ window.TMS.Components = (function () {
     escapeHtml,
     statusBadge,
     renderWorkflowStepper,
+    renderCustomerContextStrip,
     showToast,
     openModal,
     closeModal,

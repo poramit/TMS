@@ -30,7 +30,7 @@ window.TMS.Screens.settings = {
 
     const permDefs = window.TMS.MockData.permissionDefs || [];
     const rolePerms = (state && state.rolePermissions) || window.TMS.MockData.defaultRolePermissions || {};
-    const roleList = ['Admin', 'Sales Team', 'Tender Team', 'Commercial Approver'];
+    const roleList = ['Admin', 'Sales Team', 'Tender Team'];
     const usersList = (state && Array.isArray(state.users)) ? state.users : (window.TMS.MockData.teamUsers || []);
 
     let panelHtml = '';
@@ -76,7 +76,7 @@ window.TMS.Screens.settings = {
       panelHtml = `
         <div class="card">
           <div class="card-header">
-            <div><h3 class="card-title">User Management</h3><p class="card-subtitle">Manage Admin, Sales Team, Tender Team, and Commercial Approver accounts</p></div>
+            <div><h3 class="card-title">User Management</h3><p class="card-subtitle">Manage Admin, Sales Team, and Tender Team accounts</p></div>
             <button class="btn btn-primary btn-sm" id="btn-invite-user">${icon('plus', 14)} Add User</button>
           </div>
           <div class="table-wrap">
@@ -108,7 +108,7 @@ window.TMS.Screens.settings = {
           <div class="card-header">
             <div>
               <h3 class="card-title">Roles and Permissions Matrix</h3>
-              <p class="card-subtitle">Admin controls live access rights for Sales Team (e.g., Amit Porwal), Tender Team, and Commercial Approver</p>
+              <p class="card-subtitle">Admin controls live access rights for Sales Team (e.g., Amit Porwal) and Tender Team</p>
             </div>
           </div>
           <div class="table-wrap">
@@ -124,9 +124,9 @@ window.TMS.Screens.settings = {
                   <tr>
                     <td style="font-weight:500;">${escapeHtml(perm.label)}</td>
                     ${roleList.map(role => {
-                      const isAdmin = role === 'Admin';
-                      const checked = isAdmin || Boolean(rolePerms[role] && rolePerms[role][perm.key]);
-                      return `
+        const isAdmin = role === 'Admin';
+        const checked = isAdmin || Boolean(rolePerms[role] && rolePerms[role][perm.key]);
+        return `
                         <td>
                           <input
                             type="checkbox"
@@ -138,7 +138,7 @@ window.TMS.Screens.settings = {
                           >
                         </td>
                       `;
-                    }).join('')}
+      }).join('')}
                   </tr>
                 `).join('')}
               </tbody>
@@ -278,7 +278,6 @@ window.TMS.Screens.settings = {
                 <select id="nu-role" class="form-select">
                   <option value="Sales Team" selected>Sales Team</option>
                   <option value="Tender Team">Tender Team</option>
-                  <option value="Commercial Approver">Commercial Approver</option>
                   <option value="Admin">Admin</option>
                 </select>
               </div>
@@ -337,7 +336,7 @@ window.TMS.Screens.settings = {
               <div class="form-group"><label class="form-label">Work Email</label><input class="form-control" value="${escapeHtml(u.email)}" disabled></div>
               <div class="form-group"><label class="form-label">Role</label>
                 <select id="eu-role" class="form-select">
-                  ${['Admin', 'Sales Team', 'Tender Team', 'Commercial Approver'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+                  ${['Admin', 'Sales Team', 'Tender Team'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
                 </select>
               </div>
               <div class="form-group"><label class="form-label">Title</label><input id="eu-title" class="form-control" value="${escapeHtml(u.title || u.role)}"></div>

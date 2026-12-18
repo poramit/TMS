@@ -1,4 +1,4 @@
-"""Customer Management & Multi-Format Saved Excel Templates router."""
+"""Customer Management router."""
 
 from typing import Optional
 

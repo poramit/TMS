@@ -206,9 +206,8 @@ window.TMS.Screens['product-mapping'] = {
     const validKeys = new Set(tmsFields.map(f => f.key));
     const colMap = state.columnMappings || {};
     const selectedCust = state.customers.find(c => c.id === state.selectedCustomerId) || null;
-    const customerLabel = selectedCust
-      ? `${selectedCust.name} (Category ${selectedCust.category || state.selectedCustomerCategory || 'A'})`
-      : `Category ${state.selectedCustomerCategory || 'A'}`;
+    const customerName = selectedCust ? selectedCust.name : 'Customer';
+    const customerCategory = (selectedCust && selectedCust.category) || state.selectedCustomerCategory || 'A';
 
     const totalExcelCols = sheet.headers.length;
     const importedCount = sheet.headers.filter(h => {
@@ -231,7 +230,6 @@ window.TMS.Screens['product-mapping'] = {
           <p class="page-subtitle">Each column from your Excel file needs to be matched to a field in BNS TMS. Select the columns you want to import and update any that are not mapped.</p>
         </div>
         <div class="page-actions">
-          <button class="btn btn-secondary" id="btn-save-template">${icon('database', 15)} Save Template</button>
           <button class="btn btn-secondary" id="btn-preview-mapping">${icon('eye', 15)} Preview</button>
         </div>
       </div>
@@ -243,7 +241,11 @@ window.TMS.Screens['product-mapping'] = {
         <div class="context-strip-items">
           <div>
             <div class="context-kv-label">Selected Customer</div>
-            <div class="context-kv-value">${escapeHtml(customerLabel)}</div>
+            <div class="context-kv-value">${escapeHtml(customerName)}</div>
+          </div>
+          <div>
+            <div class="context-kv-label">Category</div>
+            <div class="context-kv-value">Category ${escapeHtml(customerCategory)}</div>
           </div>
           <div>
             <div class="context-kv-label">Excel File Name</div>
@@ -358,7 +360,7 @@ window.TMS.Screens['product-mapping'] = {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:18px; flex-wrap:wrap; gap:12px;">
         <button class="btn btn-secondary" data-nav="upload-tender">${icon('arrowLeft', 14)} Back to Upload</button>
         <div style="display:flex; gap:10px; align-items:center;">
-          <span style="font-size:12.5px; color:var(--color-text-muted);">${importedCount} columns selected • ${sheet.rows} rows will be matched against BNS Product Master</span>
+         
           <button class="btn btn-primary" id="btn-confirm-mapping" style="min-width:140px;">
             <span>Continue</span>
             ${icon('arrowRight', 15)}
@@ -400,46 +402,6 @@ window.TMS.Screens['product-mapping'] = {
         app.render();
       });
     });
-
-    const saveBtn = document.getElementById('btn-save-template');
-    if (saveBtn) {
-      saveBtn.addEventListener('click', () => {
-        const cust = app.state.customers.find(c => c.id === app.state.selectedCustomerId);
-        window.TMS.Components.openModal({
-          title: 'Save Excel Mapping Template',
-          size: 'sm',
-          bodyHtml: `
-            <div style="display:grid; gap:14px;">
-              <div class="form-group">
-                <label class="form-label">Template Name <span class="req">*</span></label>
-                <input id="tpl-name-input" class="form-control" value="${cust ? cust.name + ' Template' : 'Standard BOQ Template'}">
-              </div>
-            </div>
-          `,
-          footerHtml: `
-            <button class="btn btn-secondary" data-modal-close>Cancel</button>
-            <button class="btn btn-primary" id="confirm-save-tpl">Save Template</button>
-          `
-        });
-        document.getElementById('confirm-save-tpl').addEventListener('click', () => {
-          const name = document.getElementById('tpl-name-input').value.trim();
-          if (cust && name) {
-            const mappedList = Object.entries(app.state.columnMappings)
-              .filter(([, v]) => v.targetKey && v.imported !== false)
-              .map(([col, v]) => `${col} → ${v.targetKey}`);
-            cust.templates.unshift({
-              name,
-              sheet: sheet.name,
-              headerRow: sheet.headerRow,
-              isDefault: true,
-              mappings: mappedList
-            });
-          }
-          window.TMS.Components.closeModal();
-          window.TMS.Components.showToast('Template saved', `"${name}" saved to Customer Management.`, 'success');
-        });
-      });
-    }
 
     const previewBtn = document.getElementById('btn-preview-mapping');
     if (previewBtn) {
@@ -495,7 +457,6 @@ window.TMS.Screens['product-mapping'] = {
           customerName: cust ? cust.name : 'Customer',
           customerCategory: app.state.selectedCustomerCategory || 'A',
           tenderDate: new Date().toISOString().slice(0, 10),
-          deadline: '—',
           assignedTo: (app.state.currentUser && app.state.currentUser.name) || window.TMS.MockData.currentUser.name,
           assigneeInitials: (app.state.currentUser && app.state.currentUser.initials) || window.TMS.MockData.currentUser.initials,
           teamStage: 'Tender Team',
@@ -516,7 +477,9 @@ window.TMS.Screens['product-mapping'] = {
           app.state.activeTenderWorkbook = app.state.uploadedWorkbook;
           app.state.activeTenderSheetIdx = app.state.activeSheetIdx || 0;
         }
-        if (cust) cust.totalTenders += 1;
+        if (cust) {
+          cust.totalTenders += 1;
+        }
 
         app.state.activities.unshift({
           id: Date.now(),

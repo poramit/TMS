@@ -62,26 +62,6 @@ class Customer(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
-    templates: Mapped[list["CustomerExcelTemplate"]] = relationship(
-        back_populates="customer", cascade="all, delete-orphan"
-    )
-
-
-class CustomerExcelTemplate(Base):
-    __tablename__ = "customer_excel_templates"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), nullable=False)
-    template_name: Mapped[str] = mapped_column(String(160), nullable=False)
-    sheet_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    header_row: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    column_mappings_json: Mapped[dict] = mapped_column(JSON, nullable=False)
-    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-
-    customer: Mapped["Customer"] = relationship(back_populates="templates")
-
 
 class BnsProductMaster(Base):
     __tablename__ = "bns_product_master"
@@ -129,7 +109,6 @@ class Tender(Base):
     tender_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
     reference_no: Mapped[str] = mapped_column(String(100), nullable=False)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), nullable=False)
-    template_id: Mapped[Optional[int]] = mapped_column(ForeignKey("customer_excel_templates.id", ondelete="SET NULL"), nullable=True)
     assigned_to: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     team_stage: Mapped[str] = mapped_column(
         Enum("Sales Team", "Tender Team", "Tender Team (Rework)", "Completed", "Rework Needed", "Exported & Tracked"),
@@ -148,7 +127,6 @@ class Tender(Base):
     header_row: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     column_mappings_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     tender_date: Mapped[date] = mapped_column(Date, nullable=False)
-    deadline: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     has_target_price: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     total_lines: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     matched_lines: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

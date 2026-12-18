@@ -10,8 +10,7 @@ window.TMS.Screens.customers = {
 
   categoryBadge(cat) {
     const c = cat || 'A';
-    const cls = c === 'A' ? 'badge-navy' : c === 'B' ? 'badge-info' : 'badge-success';
-    return `<span class="badge ${cls}">Category ${c}</span>`;
+    return `<span class="badge badge-navy">Category ${c}</span>`;
   },
 
   openAddCustomerModal(app, onCreated) {
@@ -85,8 +84,7 @@ window.TMS.Screens.customers = {
         contact: document.getElementById('nc-contact').value.trim() || '—',
         email: document.getElementById('nc-email').value.trim() || '—',
         phone: document.getElementById('nc-phone').value.trim() || '—',
-        totalTenders: 0,
-        templates: []
+        totalTenders: 0
       };
       app.state.customers.push(newCustomer);
       this.selectedId = id;
@@ -202,7 +200,7 @@ window.TMS.Screens.customers = {
         <div class="page-header">
           <div>
             <h1 class="page-title">Customer Management</h1>
-            <p class="page-subtitle">Create customer accounts with Group A, B, or C pricing categories and manage saved Excel templates.</p>
+            <p class="page-subtitle">Create customer accounts with Group A, B, or C pricing categories.</p>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="btn-add-customer">${icon('plus', 15)} Add Customer</button>
@@ -226,7 +224,7 @@ window.TMS.Screens.customers = {
       <div class="page-header">
         <div>
           <h1 class="page-title">Customer Management</h1>
-          <p class="page-subtitle">Manage customer procurement contacts, Group A/B/C pricing categories, and saved Excel mapping templates.</p>
+          <p class="page-subtitle">Manage customer procurement contacts and Group A/B/C pricing categories.</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" id="btn-add-customer">${icon('plus', 15)} Add Customer</button>
@@ -239,7 +237,7 @@ window.TMS.Screens.customers = {
           <div class="card-header">
             <div>
               <h3 class="card-title">Registered Customers</h3>
-              <p class="card-subtitle">Select a customer row to inspect details &amp; saved Excel templates</p>
+              <p class="card-subtitle">Select a customer row to inspect account details</p>
             </div>
             <span class="badge badge-navy">${customers.length} Account${customers.length > 1 ? 's' : ''}</span>
           </div>
@@ -251,7 +249,6 @@ window.TMS.Screens.customers = {
                   <th>Customer A/c No</th>
                   <th>Category</th>
                   <th>Contact Person</th>
-                  <th>Saved Templates</th>
                   <th>Total Tenders</th>
                 </tr>
               </thead>
@@ -268,9 +265,6 @@ window.TMS.Screens.customers = {
                       <div>${escapeHtml(c.contact)}</div>
                       <div style="font-size:11.5px; color:var(--color-text-muted);">${escapeHtml(c.phone)}</div>
                     </td>
-                    <td>
-                      <span class="badge badge-info">${c.templates.length} Template${c.templates.length === 1 ? '' : 's'}</span>
-                    </td>
                     <td class="tabular-nums" style="font-weight:600;">${c.totalTenders}</td>
                   </tr>
                 `).join('')}
@@ -279,7 +273,7 @@ window.TMS.Screens.customers = {
           </div>
         </div>
 
-        <!-- Customer Details & Category Edit + Saved Templates -->
+        <!-- Customer Details & Category Edit -->
         ${selected ? `
           <div class="card">
             <div class="card-header">
@@ -316,36 +310,8 @@ window.TMS.Screens.customers = {
                 ${!canEditCustomer ? `<span class="form-hint">Editing customer account info requires Admin or Tender Team rights.</span>` : ''}
               </div>
 
-              <div>
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                  <strong style="font-size:13.5px;">Saved Excel Templates (${selected.templates.length})</strong>
-                  <button class="btn btn-secondary btn-sm" data-nav="upload-tender">Upload Tender</button>
-                </div>
-
-                ${selected.templates.length ? `
-                  <div style="display:flex; flex-direction:column; gap:10px;">
-                    ${selected.templates.map(tpl => `
-                      <div class="template-card">
-                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                          <div>
-                            <div style="font-weight:600; font-size:13.5px; color:var(--color-navy-800);">${escapeHtml(tpl.name)}</div>
-                            <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">
-                              Sheet: <span class="mono">${escapeHtml(tpl.sheet)}</span> • Header Row #${tpl.headerRow}
-                            </div>
-                          </div>
-                          ${tpl.isDefault ? `<span class="badge badge-success">Default</span>` : `<span class="badge badge-neutral">Saved</span>`}
-                        </div>
-                        <div class="template-chip-list">
-                          ${tpl.mappings.map(m => `<span class="template-chip">${escapeHtml(m)}</span>`).join('')}
-                        </div>
-                      </div>
-                    `).join('')}
-                  </div>
-                ` : `
-                  <div style="padding:14px; border:1px dashed var(--color-border-strong); border-radius:8px; text-align:center; font-size:12.5px; color:var(--color-text-muted);">
-                    No saved Excel templates yet. Upload a tender and save column mappings to create one.
-                  </div>
-                `}
+              <div style="display:flex; justify-content:flex-end;">
+                <button class="btn btn-primary btn-sm" data-nav="upload-tender">Upload Tender</button>
               </div>
             </div>
           </div>

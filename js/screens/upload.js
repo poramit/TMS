@@ -23,7 +23,7 @@ window.TMS.Screens['upload-tender'] = {
     return `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Upload Customer Tender Excel</h1>
+          <h1 class="page-title">Upload Customer Tender File</h1>
           <p class="page-subtitle">First select or create a customer and Category (A/B/C), then upload their <code>.xlsx</code> or <code>.csv</code> tender sheet (mandatory).</p>
         </div>
         <div class="page-actions">
@@ -52,7 +52,7 @@ window.TMS.Screens['upload-tender'] = {
           <div class="card-header">
             <div>
               <h3 class="card-title">1. Select Customer &amp; Category</h3>
-              <p class="card-subtitle">Choose customer and pricing tier first</p>
+              <p class="card-subtitle">Choose customer and pricing category first</p>
             </div>
             <span class="badge badge-navy">Step 1</span>
           </div>
@@ -81,8 +81,8 @@ window.TMS.Screens['upload-tender'] = {
               </div>
               <span class="form-hint">
                 ${selectedCustomer
-                  ? `Selected: <strong class="mono">${escapeHtml(selectedCustomer.code)}</strong> • Contact: <strong>${escapeHtml(selectedCustomer.contact)}</strong>`
-                  : 'Create a customer first using <strong>+ New Customer</strong> above.'}
+        ? `Selected: <strong class="mono">${escapeHtml(selectedCustomer.code)}</strong> • Contact: <strong>${escapeHtml(selectedCustomer.contact)}</strong>`
+        : 'Create a customer first using <strong>+ New Customer</strong> above.'}
               </span>
             </div>
 
@@ -103,18 +103,6 @@ window.TMS.Screens['upload-tender'] = {
             <div class="form-group">
               <label class="form-label" for="upload-tender-ref">Tender Reference <span class="req">*</span></label>
               <input id="upload-tender-ref" type="text" class="form-control" placeholder="e.g., RFQ-2026-001" value="${wb && wb.tenderRef ? escapeHtml(wb.tenderRef) : ''}">
-            </div>
-
-            <div style="padding:12px 14px; border-radius:8px; background:var(--color-bg-subtle); border:1px solid var(--color-border); font-size:12.5px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                <strong style="color:var(--color-text-primary);">Saved Customer Templates</strong>
-                <span class="badge badge-info">${selectedCustomer ? selectedCustomer.templates.length : 0} Saved</span>
-              </div>
-              <div style="color:var(--color-text-muted); font-size:12px;">
-                ${selectedCustomer && selectedCustomer.templates.length
-                  ? `Default: <strong>${escapeHtml(selectedCustomer.templates[0].name)}</strong>`
-                  : 'No saved templates yet. Upload an Excel sheet to configure column mapping.'}
-              </div>
             </div>
           </div>
         </div>
@@ -162,25 +150,6 @@ window.TMS.Screens['upload-tender'] = {
                 <div style="display:flex; align-items:center; gap:8px;">
                   <span class="badge badge-success">Ready for Mapping</span>
                   <button type="button" class="btn btn-ghost btn-sm" id="btn-remove-excel" title="Remove uploaded file">${icon('trash', 14)} Remove</button>
-                </div>
-              </div>
-
-              <!-- Worksheet Selection -->
-              <div class="form-group" style="margin-top:16px;">
-                <label class="form-label">Worksheet Selection (${wb.sheets.length} detected)</label>
-                <div class="sheet-selector-grid">
-                  ${wb.sheets.map((s, idx) => `
-                    <div class="sheet-option ${idx === state.activeSheetIdx ? 'active' : ''}" data-select-sheet="${idx}">
-                      <div style="display:flex; align-items:center; gap:9px;">
-                        <input type="radio" name="ws" ${idx === state.activeSheetIdx ? 'checked' : ''} style="accent-color:var(--color-blue-600);">
-                        <div>
-                          <div style="font-weight:600; font-size:13px;" class="mono">${escapeHtml(s.name)}</div>
-                          <div style="font-size:11.5px; color:var(--color-text-muted);">${s.rows} data rows • ${s.cols} columns</div>
-                        </div>
-                      </div>
-                      ${idx === 0 ? `<span class="badge badge-info">Default</span>` : ''}
-                    </div>
-                  `).join('')}
                 </div>
               </div>
             ` : `
@@ -295,16 +264,14 @@ window.TMS.Screens['upload-tender'] = {
         app.render();
         return;
       }
-      if (!app.state.selectedCustomerId && app.state.customers.length > 0) {
-        app.state.selectedCustomerId = app.state.customers[0].id;
-      }
       if (!app.state.selectedCustomerId) {
-        window.TMS.Components.showToast('Customer required', 'Please create/select a customer first using + New Customer.', 'error');
+        window.TMS.Components.showToast('Customer required', 'Please select or create a customer first.', 'error');
         return;
       }
       const refVal = (document.getElementById('upload-tender-ref') && document.getElementById('upload-tender-ref').value.trim()) || 'RFQ-' + Date.now().toString().slice(-5);
       app.state.uploadedWorkbook.tenderRef = refVal;
-      window.TMS.Components.showToast('Excel submitted', 'Proceeding to Dynamic Excel Column Mapping.', 'success');
+      const activeCust = app.state.customers.find(c => c.id === app.state.selectedCustomerId);
+      window.TMS.Components.showToast('Excel submitted', 'Proceeding to Column Mapping.', 'success');
       app.navigate('product-mapping');
     };
 
@@ -441,17 +408,6 @@ window.TMS.Screens['upload-tender'] = {
       });
     }
 
-    document.querySelectorAll('[data-select-sheet]').forEach(el => {
-      el.addEventListener('click', () => {
-        const idx = Number(el.dataset.selectSheet);
-        app.state.activeSheetIdx = idx;
-        if (app.state.uploadedWorkbook && app.state.uploadedWorkbook.sheets[idx]) {
-          app.state.columnMappings = window.TMS.ExcelReader.suggestMappings(app.state.uploadedWorkbook.sheets[idx].headers);
-        }
-        app.render();
-      });
-    });
-
     const browseBtn = document.getElementById('browse-files-btn');
     const fileInput = document.getElementById('excel-file-input');
     const dropzone = document.getElementById('excel-dropzone');
@@ -477,7 +433,11 @@ window.TMS.Screens['upload-tender'] = {
         app.state.hasUploadedExcel = true;
         app.state.columnMappings = window.TMS.ExcelReader.suggestMappings(sheets[0].headers);
         app.render();
-        window.TMS.Components.showToast('Excel parsed', `Loaded "${file.name}" (${sheets[0].rows} rows, ${sheets[0].cols} columns).`, 'success');
+        window.TMS.Components.showToast(
+          'Excel parsed',
+          `Loaded "${file.name}" (${sheets[0].rows} rows, ${sheets[0].cols} columns).`,
+          'success'
+        );
       } catch (err) {
         this.showErrorDemo = true;
         this.errorMessage = err.message || 'Invalid file format. Upload a .xlsx or .csv file.';

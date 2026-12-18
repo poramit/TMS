@@ -16,7 +16,6 @@ from app.models import (
     AwardOutcome,
     BnsProductMaster,
     Customer,
-    CustomerExcelTemplate,
     ExportLog,
     PriceModificationLog,
     ProductMatchAlias,
@@ -78,7 +77,6 @@ def list_tenders(
 def upload_tender_excel(
     customer_id: int = Form(...),
     reference_no: str = Form(...),
-    deadline: Optional[date] = Form(default=None),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
@@ -100,22 +98,12 @@ def upload_tender_excel(
     sheets = inspect_excel_file(dest)
     first_sheet = sheets[0] if sheets else None
 
-    # Check if customer has a default saved template matching the first sheet
-    saved_tpl = (
-        db.query(CustomerExcelTemplate)
-        .filter(CustomerExcelTemplate.customer_id == customer_id, CustomerExcelTemplate.is_default.is_(True))
-        .first()
-    )
-    if saved_tpl and first_sheet and saved_tpl.sheet_name == first_sheet["name"]:
-        suggested = saved_tpl.column_mappings_json
-    else:
-        suggested = suggest_column_mappings(first_sheet["headers"] if first_sheet else [])
+    suggested = suggest_column_mappings(first_sheet["headers"] if first_sheet else [])
 
     tender = Tender(
         tender_code=tender_code,
         reference_no=reference_no,
         customer_id=customer_id,
-        template_id=saved_tpl.id if saved_tpl else None,
         team_stage="Sales Team",
         status="Mapping Required",
         original_filename=file.filename,
@@ -125,7 +113,6 @@ def upload_tender_excel(
         header_row=first_sheet["header_row"] if first_sheet else 1,
         column_mappings_json=suggested,
         tender_date=date.today(),
-        deadline=deadline,
     )
     db.add(tender)
     db.commit()
@@ -155,20 +142,6 @@ def confirm_column_mapping_and_match(
     tender.sheet_name = payload.sheet_name
     tender.header_row = payload.header_row
     tender.column_mappings_json = payload.column_mappings
-
-    if payload.save_as_template and payload.template_name:
-        tpl = CustomerExcelTemplate(
-            customer_id=tender.customer_id,
-            template_name=payload.template_name,
-            sheet_name=payload.sheet_name,
-            header_row=payload.header_row,
-            column_mappings_json=payload.column_mappings,
-            is_default=True,
-            last_used_at=datetime.now(timezone.utc),
-        )
-        db.add(tpl)
-        db.flush()
-        tender.template_id = tpl.id
 
     # Re-extract rows cleanly
     db.query(TenderLineItem).filter(TenderLineItem.tender_id == tender.id).delete()

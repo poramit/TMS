@@ -10,13 +10,24 @@ window.TMS.Screens.tenders = {
     search: '',
     status: 'All',
     customer: 'All',
-    dateRange: 'All',
-    viewMode: 'normal' // 'normal' | 'loading' | 'empty'
+    category: 'All',
+    dateRange: 'All'
+  },
+
+  getTenderCategory(t, customers) {
+    if (t && t.customerCategory) return t.customerCategory;
+    const cust = (customers || []).find(c => c.id === t.customerId || c.name === t.customerName);
+    return (cust && cust.category) || 'A';
+  },
+
+  categoryBadge(cat) {
+    const c = cat || 'A';
+    return `<span class="badge badge-navy">Category ${c}</span>`;
   },
 
   render(state) {
     const icon = (n, s) => window.TMS.Icons(n, s);
-    const { escapeHtml, statusBadge, renderTableSkeleton } = window.TMS.Components;
+    const { escapeHtml, statusBadge } = window.TMS.Components;
     const ui = this.uiState;
 
     const statuses = ['All', 'Pending Upload', 'Mapping Required', 'Matching in Progress', 'Pending Review', 'Approved', 'Exported', 'Returned'];
@@ -24,20 +35,20 @@ window.TMS.Screens.tenders = {
 
     const filtered = state.tenders.filter(t => {
       const q = ui.search.toLowerCase();
+      const cat = this.getTenderCategory(t, state.customers);
       const matchQ = !q || t.id.toLowerCase().includes(q) || t.reference.toLowerCase().includes(q) || t.customerName.toLowerCase().includes(q) || t.assignedTo.toLowerCase().includes(q);
       const matchS = ui.status === 'All' || t.status === ui.status;
       const matchC = ui.customer === 'All' || t.customerName === ui.customer;
+      const matchCat = ui.category === 'All' || cat === ui.category;
       const matchD = ui.dateRange === 'All' ||
         (ui.dateRange === 'Dec2026' && t.tenderDate.startsWith('2026-12')) ||
         (ui.dateRange === 'Nov2026' && t.tenderDate.startsWith('2026-11'));
-      return matchQ && matchS && matchC && matchD;
+      return matchQ && matchS && matchC && matchCat && matchD;
     });
 
     let bodyHtml = '';
-    if (ui.viewMode === 'loading') {
-      bodyHtml = renderTableSkeleton(7, 5);
-    } else if (ui.viewMode === 'empty' || filtered.length === 0) {
-      const noTendersYet = state.tenders.length === 0 && ui.viewMode !== 'empty';
+    if (filtered.length === 0) {
+      const noTendersYet = state.tenders.length === 0;
       bodyHtml = `
         <div class="empty-state">
           <div class="empty-state-icon">${icon('fileText', 24)}</div>
@@ -60,15 +71,17 @@ window.TMS.Screens.tenders = {
                 <th>Tender ID</th>
                 <th>Tender Reference</th>
                 <th>Customer</th>
+                <th>Customer Category</th>
                 <th>Tender Date</th>
-                <th>Deadline</th>
-                <th>Assigned To</th>
+                <th>Uploaded By</th>
                 <th>Status</th>
                 <th style="text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody>
-              ${filtered.map(t => `
+              ${filtered.map(t => {
+                const cat = this.getTenderCategory(t, state.customers);
+                return `
                 <tr>
                   <td><span class="mono" style="font-weight:600; color:var(--color-navy-800);">${escapeHtml(t.id)}</span></td>
                   <td><span style="font-weight:500;">${escapeHtml(t.reference)}</span></td>
@@ -76,11 +89,8 @@ window.TMS.Screens.tenders = {
                     <div style="font-weight:500;">${escapeHtml(t.customerName)}</div>
                     <div style="font-size:11.5px; color:var(--color-text-muted);">${escapeHtml(t.fileName)}</div>
                   </td>
+                  <td>${this.categoryBadge(cat)}</td>
                   <td class="tabular-nums">${escapeHtml(t.tenderDate)}</td>
-                  <td class="tabular-nums">
-                    <span>${escapeHtml(t.deadline)}</span>
-                    ${t.deadline <= '2026-12-11' && t.status !== 'Approved' && t.status !== 'Exported' ? `<span class="badge badge-error" style="margin-left:6px; padding:1px 6px; font-size:10.5px;">Due Soon</span>` : ''}
-                  </td>
                   <td>
                     <div style="display:flex; align-items:center; gap:8px;">
                       <span class="user-avatar-sm" style="width:26px; height:26px; font-size:10.5px; background:var(--color-navy-700);">${escapeHtml(t.assigneeInitials)}</span>
@@ -99,7 +109,8 @@ window.TMS.Screens.tenders = {
                     </div>
                   </td>
                 </tr>
-              `).join('')}
+              `;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -121,12 +132,6 @@ window.TMS.Screens.tenders = {
           <p class="page-subtitle">Manage incoming pharmacy &amp; buying-group RFQs across Sales Team, Tender Team, Target Price Rework, and Award Outcome tracking.</p>
         </div>
         <div class="page-actions">
-          <div style="display:flex; align-items:center; gap:4px; background:#fff; border:1px solid var(--color-border); border-radius:7px; padding:3px;">
-            <span style="font-size:11.5px; color:var(--color-text-muted); padding:0 6px;">UI State:</span>
-            <button class="btn btn-sm ${ui.viewMode === 'normal' ? 'btn-navy' : 'btn-ghost'}" data-tender-view="normal">Data</button>
-            <button class="btn btn-sm ${ui.viewMode === 'loading' ? 'btn-navy' : 'btn-ghost'}" data-tender-view="loading">Loading</button>
-            <button class="btn btn-sm ${ui.viewMode === 'empty' ? 'btn-navy' : 'btn-ghost'}" data-tender-view="empty">Empty</button>
-          </div>
           <button class="btn btn-primary" id="btn-new-tender">${icon('plus', 15)} New Tender</button>
         </div>
       </div>
@@ -143,6 +148,12 @@ window.TMS.Screens.tenders = {
             </select>
             <select id="tenders-customer-filter" class="filter-select" aria-label="Filter by Customer">
               ${customers.map(c => `<option value="${escapeHtml(c)}" ${ui.customer === c ? 'selected' : ''}>Customer: ${escapeHtml(c)}</option>`).join('')}
+            </select>
+            <select id="tenders-category-filter" class="filter-select" aria-label="Filter by Category">
+              <option value="All" ${ui.category === 'All' ? 'selected' : ''}>Category: All</option>
+              <option value="A" ${ui.category === 'A' ? 'selected' : ''}>Category A</option>
+              <option value="B" ${ui.category === 'B' ? 'selected' : ''}>Category B</option>
+              <option value="C" ${ui.category === 'C' ? 'selected' : ''}>Category C</option>
             </select>
             <select id="tenders-date-filter" class="filter-select" aria-label="Filter by Date">
               <option value="All" ${ui.dateRange === 'All' ? 'selected' : ''}>Date: All Dates</option>
@@ -176,19 +187,13 @@ window.TMS.Screens.tenders = {
     };
     bindSelect('tenders-status-filter', 'status');
     bindSelect('tenders-customer-filter', 'customer');
+    bindSelect('tenders-category-filter', 'category');
     bindSelect('tenders-date-filter', 'dateRange');
-
-    document.querySelectorAll('[data-tender-view]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        ui.viewMode = btn.dataset.tenderView;
-        app.render();
-      });
-    });
 
     const resetBtn = document.getElementById('reset-tender-filters');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        ui.search = ''; ui.status = 'All'; ui.customer = 'All'; ui.dateRange = 'All'; ui.viewMode = 'normal';
+        ui.search = ''; ui.status = 'All'; ui.customer = 'All'; ui.category = 'All'; ui.dateRange = 'All';
         app.render();
       });
     }
@@ -215,12 +220,8 @@ window.TMS.Screens.tenders = {
                 <label class="form-label">Tender Reference <span class="req">*</span></label>
                 <input id="new-t-ref" class="form-control" value="RFQ-NEW-2026-108">
               </div>
-              <div class="form-group">
-                <label class="form-label">Submission Deadline <span class="req">*</span></label>
-                <input id="new-t-deadline" type="date" class="form-control" value="2026-12-24">
-              </div>
               <div class="form-group" style="grid-column:1 / -1;">
-                <label class="form-label">Assign To (Sales / Tender Team)</label>
+                <label class="form-label">Uploaded By (Sales / Tender Team)</label>
                 <select id="new-t-owner" class="form-select">
                   ${(app.state.users || []).map(u => `<option>${window.TMS.Components.escapeHtml(u.name)}</option>`).join('')}
                 </select>
@@ -234,18 +235,18 @@ window.TMS.Screens.tenders = {
         });
         document.getElementById('save-new-tender-btn').addEventListener('click', () => {
           const cust = document.getElementById('new-t-cust').value;
+          const custObj = app.state.customers.find(c => c.name === cust);
           const ref = document.getElementById('new-t-ref').value || 'RFQ-NEW-2026';
-          const deadline = document.getElementById('new-t-deadline').value || '2026-12-24';
           const owner = document.getElementById('new-t-owner').value;
           const nextNum = String(app.state.tenders.length + 1).padStart(3, '0');
           const newId = `TND-${new Date().getFullYear()}-${nextNum}`;
           app.state.tenders.unshift({
             id: newId,
             reference: ref,
-            customerId: 'CUST-001',
+            customerId: custObj ? custObj.id : 'CUST-001',
             customerName: cust,
-            tenderDate: '2026-12-10',
-            deadline,
+            customerCategory: custObj ? (custObj.category || 'A') : 'A',
+            tenderDate: new Date().toISOString().slice(0, 10),
             assignedTo: owner,
             assigneeInitials: owner.split(' ').map(x => x[0]).join(''),
             status: 'Pending Upload',
@@ -268,17 +269,19 @@ window.TMS.Screens.tenders = {
       btn.addEventListener('click', () => {
         const t = app.state.tenders.find(x => x.id === btn.dataset.viewTender);
         if (!t) return;
+        const cat = this.getTenderCategory(t, app.state.customers);
         window.TMS.Components.openModal({
           title: `Tender Details — ${t.id}`,
           bodyHtml: `
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; font-size:13.5px;">
-              <div><div class="form-label">Customer</div><div>${t.customerName}</div></div>
-              <div><div class="form-label">Reference</div><div>${t.reference}</div></div>
+              <div><div class="form-label">Customer</div><div>${window.TMS.Components.escapeHtml(t.customerName)}</div></div>
+              <div><div class="form-label">Customer Category</div><div>${this.categoryBadge(cat)}</div></div>
+              <div><div class="form-label">Reference</div><div>${window.TMS.Components.escapeHtml(t.reference)}</div></div>
               <div><div class="form-label">Excel Workbook</div><div class="mono">${t.fileName}</div></div>
               <div><div class="form-label">Active Worksheet</div><div class="mono">${t.sheetName}</div></div>
               <div><div class="form-label">Team Stage</div><div>${t.teamStage || 'Tender Team'}</div></div>
               <div><div class="form-label">Target Price Given?</div><div>${t.hasTargetPrice ? '<span class="badge badge-info">Yes — Rework Enabled</span>' : 'No'}</div></div>
-              <div><div class="form-label">Assigned To</div><div>${t.assignedTo}</div></div>
+              <div><div class="form-label">Uploaded By</div><div>${window.TMS.Components.escapeHtml(t.uploadedBy || t.assignedTo)}</div></div>
               <div><div class="form-label">Award Outcome</div><div>${window.TMS.Components.statusBadge(t.awardOutcome || t.status)}</div></div>
             </div>
           `,
@@ -308,13 +311,9 @@ window.TMS.Screens.tenders = {
                 <input id="edit-t-ref" class="form-control" value="${t.reference}">
               </div>
               <div class="form-group">
-                <label class="form-label">Deadline</label>
-                <input id="edit-t-deadline" type="date" class="form-control" value="${t.deadline}">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Assigned To</label>
+                <label class="form-label">Uploaded By</label>
                 <select id="edit-t-owner" class="form-select">
-                  ${(app.state.users || []).map(u => u.name).map(u => `<option ${t.assignedTo === u ? 'selected' : ''}>${window.TMS.Components.escapeHtml(u)}</option>`).join('')}
+                  ${(app.state.users || []).map(u => u.name).map(u => `<option ${(t.uploadedBy || t.assignedTo) === u ? 'selected' : ''}>${window.TMS.Components.escapeHtml(u)}</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -326,8 +325,10 @@ window.TMS.Screens.tenders = {
         });
         document.getElementById('save-edit-tender').addEventListener('click', () => {
           t.reference = document.getElementById('edit-t-ref').value;
-          t.deadline = document.getElementById('edit-t-deadline').value;
-          t.assignedTo = document.getElementById('edit-t-owner').value;
+          const nextOwner = document.getElementById('edit-t-owner').value;
+          t.assignedTo = nextOwner;
+          t.uploadedBy = nextOwner;
+          t.assigneeInitials = nextOwner.split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase();
           window.TMS.Components.closeModal();
           window.TMS.Components.showToast('Tender updated', `${t.id} metadata updated in prototype.`, 'success');
           app.render();

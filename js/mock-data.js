@@ -123,18 +123,6 @@ window.TMS.MockData = {
       product_master: true,
       pip_master: true,
       manage_users: false
-    },
-    'Commercial Approver': {
-      manage_customers: false,
-      edit_customer: false,
-      upload_map: false,
-      match_products: false,
-      edit_price: false,
-      approve_tender: true,
-      export_approved: true,
-      product_master: false,
-      pip_master: false,
-      manage_users: false
     }
   },
 
@@ -143,7 +131,6 @@ window.TMS.MockData = {
     { name: 'Amit Porwal', initials: 'AP', email: 'amit.porwal@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Member', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0834', status: 'Active', lastActive: 'Online now' },
     { name: 'Hannah Reid', initials: 'HR', email: 'hannah.reid@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Team Lead', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0845', status: 'Active', lastActive: '10 mins ago' },
     { name: 'Oliver Grant', initials: 'OG', email: 'oliver.grant@bnsgroup.co.uk', password: 'Sales@123', role: 'Sales Team', title: 'Sales Executive', department: 'BNS Group • Pharmacy Sales', phone: '+44 20 7946 0861', status: 'Active', lastActive: '42 mins ago' },
-    { name: 'Priya Sharma', initials: 'PS', email: 'priya.sharma@bnsgroup.co.uk', password: 'Tender@123', role: 'Tender Team', title: 'Tender Pricing Analyst', department: 'BNS Group • Tender & Pricing', phone: '+44 20 7946 0872', status: 'Active', lastActive: '1 hour ago' },
-    { name: 'Daniel Hughes', initials: 'DH', email: 'daniel.hughes@bnsgroup.co.uk', password: 'Approver@123', role: 'Commercial Approver', title: 'Commercial Approver', department: 'BNS Group • Commercial', phone: '+44 20 7946 0899', status: 'Active', lastActive: 'Yesterday' }
+    { name: 'Priya Sharma', initials: 'PS', email: 'priya.sharma@bnsgroup.co.uk', password: 'Tender@123', role: 'Tender Team', title: 'Tender Pricing Analyst', department: 'BNS Group • Tender & Pricing', phone: '+44 20 7946 0872', status: 'Active', lastActive: '1 hour ago' }
   ]
 };
